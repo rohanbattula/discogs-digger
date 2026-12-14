@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Banners, toasts and inline feedback</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 820px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding: 32px; box-sizing: border-box">
+<h1 style="margin: 0 0 24px; font-size: 24px; font-weight: 700; letter-spacing: -0.3px">Banners, toasts and inline feedback</h1>
+<div style="display: flex; gap: 32px; align-items: flex-start">
+
+<div style="width: 358px; flex: none">
+<div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">Banners</h2>
+<button type="button" onClick="{{ restart }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 14px Inter, system-ui, sans-serif">Restart countdowns</button>
+</div>
+
+<div style="margin-bottom: 22px">
+<div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">Rate-limit: Discogs returns 429 during sync or lookups. Counts down 30 s.</div>
+<sc-if value="{{ rlShown }}" hint-placeholder-val="{{ true }}">
+<div role="status" style="display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 4px 4px 4px 14px; box-sizing: border-box; border-radius: 12px; background: #FFD24D; color: #1F1800">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 600">{{ rlText }}</span>
+<button type="button" onClick="{{ dismissRl }}" aria-label="Dismiss rate-limit banner" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #1F1800; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+</sc-if>
+<sc-if value="{{ rlHidden }}" hint-placeholder-val="{{ false }}"><div style="height: 48px; border-radius: 12px; border: 1px dashed #2A2A2F; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #8A8A93">Dismissed</div></sc-if>
+</div>
+
+<div style="margin-bottom: 22px">
+<div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">Catalog lookup request fails during first sync. Retries on its own.</div>
+<div role="status" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; box-sizing: border-box; border-radius: 12px; background: #2C2C31">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#FFD24D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; color: #F5F5F7">{{ catText }}</span>
+</div>
+</div>
+
+<div style="margin-bottom: 22px">
+<div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">Shown above a list when style data is missing for this seller.</div>
+<div role="status" style="display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 10px 14px; box-sizing: border-box; border-radius: 12px; background: #18181B; border: 1px solid #2A2A2F">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4DA3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; color: #F5F5F7">Limited filtering: catalog unavailable, showing basic details</span>
+</div>
+</div>
+
+<div style="margin-bottom: 22px">
+<div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">One page of a seller sync fails. Sync continues from that page.</div>
+<div role="status" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 14px; box-sizing: border-box; border-radius: 12px; background: #2C2C31">
+<span style="flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #FF7A7A; animation: spin 0.9s linear infinite"></span>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; color: #F5F5F7">Sync page 14 failed. Retrying…</span>
+</div>
+</div>
+
+<div style="margin-bottom: 22px">
+<div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">Header note while cached rows refresh in the background.</div>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 14px; border-radius: 10px; background: #18181B; border: 1px solid #2A2A2F">
+<span style="font-size: 15px; font-weight: 600">lowfreq_records</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #A1A1AA"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #A1A1AA; animation: spin 0.9s linear infinite"></span>Updating…</span>
+</div>
+</div>
+</div>
+
+<div style="width: 358px; flex: none">
+<h2 style="margin: 0 0 8px; font-size: 20px; font-weight: 700; display: flex; align-items: center; height: 44px">Toasts</h2>
+<sc-for list="{{ toasts }}" as="t" hint-placeholder-count="3">
+<div style="margin-bottom: 18px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px">
+<span style="flex: 1; min-width: 0; font-size: 13px; line-height: 18px; color: #8A8A93">{{ t.caption }}</span>
+<button type="button" onClick="{{ t.show }}" style="flex: none; height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 14px Inter, system-ui, sans-serif">Show</button>
+</div>
+<sc-if value="{{ t.visible }}" hint-placeholder-val="{{ true }}">
+<div role="status" style="display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 6px 0 14px; box-sizing: border-box; border-radius: 12px; background: #2C2C31; box-shadow: 0 8px 24px rgba(0,0,0,0.4)">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="{{ t.icon }}"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 14px; color: #F5F5F7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ t.text }}</span>
+<sc-if value="{{ t.hasUndo }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ t.undo }}" style="flex: none; height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 15px Inter, system-ui, sans-serif">Undo</button></sc-if>
+</div>
+</sc-if>
+<sc-if value="{{ t.hidden }}" hint-placeholder-val="{{ false }}"><div style="height: 48px; border-radius: 12px; border: 1px dashed #2A2A2F; display: flex; align-items: center; justify-content: center; font-size: 13px; color: #8A8A93">Gone after 3.5 s</div></sc-if>
+</div>
+</sc-for>
+
+<h2 style="margin: 8px 0 8px; font-size: 20px; font-weight: 700; display: flex; align-items: center; height: 44px">Inline</h2>
+
+<div style="display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px">
+<div style="display: flex; align-items: center; gap: 6px; min-height: 28px; font-size: 13px">
+<sc-if value="{{ rErr }}" hint-placeholder-val="{{ true }}"><span style="display: flex; align-items: center; gap: 4px; height: 28px; padding: 0 4px 0 10px; border-radius: 999px; background: #232327; color: #FF7A7A">Couldn't load ·<button type="button" onClick="{{ retry }}" style="height: 28px; padding: 0 8px 0 2px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Retry</button></span></sc-if>
+<sc-if value="{{ rBusy }}" hint-placeholder-val="{{ false }}"><span role="status" style="display: flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 999px; background: #232327; color: #A1A1AA"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #FF5B2E; animation: spin 0.9s linear infinite"></span>Loading…</span></sc-if>
+<sc-if value="{{ rOk }}" hint-placeholder-val="{{ false }}"><span role="status" style="display: flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 999px; background: #232327; color: #F5F5F7">Loaded</span></sc-if>
+</div>
+<span style="font-size: 13px; line-height: 18px; color: #8A8A93">A row's styles, artwork or tracklist request failed. Retry runs in place.</span>
+</div>
+
+<sc-for list="{{ tags }}" as="g" hint-placeholder-count="5">
+<div style="display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-bottom: 16px">
+<span style="font-size: 13px; line-height: 20px; font-weight: {{ g.weight }}; padding: 0 8px; border-radius: {{ g.radius }}; background: {{ g.bg }}; color: {{ g.fg }}">{{ g.label }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #8A8A93">{{ g.caption }}</span>
+</div>
+</sc-for>
+</div>
+
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.TOASTS = [
+      { k: 'skip', caption: 'A video cannot be embedded. Playback skips to the next one.', text: 'Skipped: video unavailable', icon: 'M5 4l10 8-10 8zM19 5v14', hasUndo: false },
+      { k: 'pass', caption: 'After Pass on a row or in Now Playing. Undo for 5 s.', text: 'Passed · hidden at all sellers', icon: 'M6 6l12 12M18 6 6 18', hasUndo: true },
+      { k: 'crate', caption: 'After Like. Like and Add to Crate are one action.', text: 'Added to Crate', icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z', hasUndo: false }
+    ];
+    this.TAGS = [
+      { label: 'Sold', caption: 'Crate check finds the listing was bought by someone else.', bg: '#232327', fg: '#FF7A7A', weight: 600, radius: '4px' },
+      { label: 'No longer listed', caption: 'Crate check finds the seller removed the listing.', bg: '#232327', fg: '#FF7A7A', weight: 600, radius: '4px' },
+      { label: 'No audio', caption: 'The release has no YouTube videos. Skipped in Play.', bg: '#232327', fg: '#FF7A7A', weight: 500, radius: '999px' },
+      { label: 'NEW', caption: 'Listed since your last visit to that seller.', bg: '#4DA3FF', fg: '#04121F', weight: 700, radius: '4px' },
+      { label: 'Heard', caption: 'You already played this record. The row is dimmed.', bg: '#232327', fg: '#8A8A93', weight: 500, radius: '999px' }
+    ];
+    this.state = { rl: 30, cat: 10, rlHidden: false, t: { skip: true, pass: true, crate: true }, r: '' };
+    this.tm = {};
+  }
+  componentDidMount() {
+    this.iv = setInterval(() => {
+      const s = this.state;
+      this.setState({ rl: Math.max(0, s.rl - 1), cat: Math.max(0, s.cat - 1) });
+    }, 1000);
+  }
+  componentWillUnmount() {
+    clearInterval(this.iv);
+    Object.keys(this.tm).forEach(k => clearTimeout(this.tm[k]));
+  }
+  showToast(k) {
+    clearTimeout(this.tm[k]);
+    this.setState({ t: { ...this.state.t, [k]: true } });
+    this.tm[k] = setTimeout(() => this.setState({ t: { ...this.state.t, [k]: false } }), 3500);
+  }
+  hideToast(k) {
+    clearTimeout(this.tm[k]);
+    this.setState({ t: { ...this.state.t, [k]: false } });
+  }
+  renderVals() {
+    const s = this.state;
+    const toasts = this.TOASTS.map(t => ({
+      ...t, visible: !!s.t[t.k], hidden: !s.t[t.k],
+      show: () => this.showToast(t.k), undo: () => this.hideToast(t.k)
+    }));
+    return {
+      rlText: s.rl > 0 ? 'Discogs is rate-limiting. Resuming in ' + s.rl + 's' : 'Discogs is ready. Resuming now',
+      catText: s.cat > 0 ? 'Catalog lookup failed. Retrying in ' + s.cat + 's' : 'Catalog lookup failed. Retrying now…',
+      rlShown: !s.rlHidden, rlHidden: s.rlHidden,
+      dismissRl: () => this.setState({ rlHidden: true }),
+      restart: () => this.setState({ rl: 30, cat: 10, rlHidden: false }),
+      toasts, tags: this.TAGS,
+      rErr: s.r === '', rBusy: s.r === 'busy', rOk: s.r === 'ok',
+      retry: () => {
+        this.setState({ r: 'busy' });
+        clearTimeout(this.tm.r1); clearTimeout(this.tm.r2);
+        this.tm.r1 = setTimeout(() => this.setState({ r: 'ok' }), 900);
+        this.tm.r2 = setTimeout(() => this.setState({ r: '' }), 2600);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

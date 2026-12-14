@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Filter panel</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+
+<div aria-hidden="true" style="position: absolute; inset: 0; padding-top: 14px">
+<div style="padding: 0 20px 10px; font-size: 17px; font-weight: 600; color: #A1A1AA">lowfreq_records</div>
+<sc-for list="{{ bg }}" as="b" hint-placeholder-count="5">
+<div style="height: 80px; display: flex; align-items: center; gap: 12px; padding: 0 20px">
+<span style="flex: none; width: 60px; height: 60px; border-radius: 6px; background: {{ b.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ b.lb }}"></span></span>
+<span style="flex: 1; display: flex; flex-direction: column; gap: 8px"><span style="width: 60%; height: 14px; border-radius: 4px; background: #232327"></span><span style="width: 40%; height: 12px; border-radius: 4px; background: #232327"></span></span>
+</div>
+</sc-for>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+
+<div style="position: absolute; left: 0; right: 0; top: 54px; bottom: 0; background: #18181B; border-radius: 14px 14px 0 0; box-shadow: 0 -8px 30px rgba(0,0,0,0.5); display: flex; flex-direction: column; overflow: hidden">
+
+<div style="flex: none; position: relative">
+<div style="position: absolute; left: 50%; top: 6px; width: 36px; height: 5px; margin-left: -18px; border-radius: 3px; background: #3A3A40"></div>
+<div style="display: grid; grid-template-columns: 80px 1fr 80px; align-items: center; height: 56px; padding-top: 8px; box-sizing: border-box; border-bottom: 1px solid #2A2A2F">
+<button type="button" onClick="{{ reset }}" style="height: 44px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 500 17px Inter, system-ui, sans-serif; text-align: left; padding: 0 16px">Reset</button>
+<h1 style="margin: 0; text-align: center; font-size: 17px; font-weight: 600">Filters</h1>
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: flex-end; height: 44px; padding: 0 16px; font-size: 17px; font-weight: 600; color: #FF5B2E">Done</a>
+</div>
+</div>
+
+<div style="flex: 1; min-height: 0; overflow-y: auto; padding: 8px 20px 28px">
+
+<h2 style="margin: 18px 0 10px; font-size: 20px; font-weight: 700">Style</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ styleChips }}" as="c" hint-placeholder-count="12">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="height: 38px; padding: 0 12px; border-radius: 999px; border: 0; cursor: pointer; display: flex; align-items: center; gap: 6px; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}<span style="font-size: 13px; color: {{ c.cfg }}">{{ c.count }}</span></button>
+</sc-for>
+</div>
+
+<h2 style="margin: 26px 0 10px; font-size: 20px; font-weight: 700">Format</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ fmtChips }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="height: 38px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px">
+<sc-for list="{{ typChips }}" as="c" hint-placeholder-count="4">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="height: 38px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<h2 style="margin: 26px 0 10px; font-size: 20px; font-weight: 700">Condition</h2>
+<p style="margin: 0 0 6px; font-size: 14px; color: #A1A1AA">Media minimum</p>
+<div style="display: flex; padding: 2px; border-radius: 10px; background: #232327">
+<sc-for list="{{ mediaOpts }}" as="o" hint-placeholder-count="6">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: 600 14px Inter, system-ui, sans-serif; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.label }}</button>
+</sc-for>
+</div>
+<p style="margin: 14px 0 6px; font-size: 14px; color: #A1A1AA">Sleeve minimum</p>
+<div style="display: flex; padding: 2px; border-radius: 10px; background: #232327">
+<sc-for list="{{ sleeveOpts }}" as="o" hint-placeholder-count="6">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; min-width: 0; height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: 600 14px Inter, system-ui, sans-serif; background: {{ o.bg }}; color: {{ o.fg }}">{{ o.label }}</button>
+</sc-for>
+</div>
+<sc-for list="{{ genList }}" as="w" hint-placeholder-count="1">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px">
+<span style="font-size: 16px">{{ w.label }}</span>
+<button type="button" onClick="{{ w.toggle }}" aria-pressed="{{ w.on }}" aria-label="{{ w.label }}" style="flex: none; position: relative; width: 51px; height: 31px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: {{ w.bg }}; transition: background 0.2s"><span style="position: absolute; top: 2px; left: {{ w.knob }}px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; transition: left 0.2s"></span></button>
+</div>
+</sc-for>
+
+<h2 style="margin: 22px 0 10px; font-size: 20px; font-weight: 700">Price</h2>
+<div style="display: flex; gap: 10px">
+<label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 10px; background: #232327"><span style="flex: none; font-size: 14px; color: #8A8A93">Min €</span><input aria-label="Minimum price in euros" inputmode="decimal" placeholder="0" value="{{ minV }}" onChange="{{ onMin }}" style="flex: 1; min-width: 0; height: 40px; border: 0; outline: none; background: transparent; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif"></label>
+<label style="flex: 1; display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 12px; border-radius: 10px; background: #232327"><span style="flex: none; font-size: 14px; color: #8A8A93">Max €</span><input aria-label="Maximum price in euros" inputmode="decimal" placeholder="Any" value="{{ maxV }}" onChange="{{ onMax }}" style="flex: 1; min-width: 0; height: 40px; border: 0; outline: none; background: transparent; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif"></label>
+</div>
+<p style="margin: 8px 0 0; font-size: 13px; color: #8A8A93">{{ usdRange }}</p>
+
+<h2 style="margin: 26px 0 10px; font-size: 20px; font-weight: 700">Year</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ decChips }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer; font: 500 14px Inter, system-ui, sans-serif; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<h2 style="margin: 26px 0 10px; font-size: 20px; font-weight: 700">Label</h2>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px; border-radius: 10px; background: #232327">
+<sc-for list="{{ labelTokens }}" as="t" hint-placeholder-count="1">
+<button type="button" onClick="{{ t.remove }}" aria-label="{{ t.aria }}" style="height: 36px; padding: 0 10px; border: 0; border-radius: 8px; cursor: pointer; background: #3A3A40; color: #F5F5F7; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap">{{ t.label }} ×</button>
+</sc-for>
+<input aria-label="Add a label" placeholder="Add label" value="{{ labIn }}" onChange="{{ onLab }}" style="flex: 1; min-width: 90px; height: 36px; border: 0; outline: none; background: transparent; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif; padding: 0 6px">
+<button type="button" onClick="{{ addLab }}" style="height: 36px; padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer; background: #2C2C31; color: #FF5B2E; font: 600 14px Inter, system-ui, sans-serif">Add</button>
+</div>
+
+<h2 style="margin: 26px 0 10px; font-size: 20px; font-weight: 700">Country</h2>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{ ctyChips }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="height: 38px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer; font: 500 14px Inter, system-ui, sans-serif; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<h2 style="margin: 26px 0 4px; font-size: 20px; font-weight: 700">Show</h2>
+<sc-for list="{{ swList }}" as="w" hint-placeholder-count="4">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px">
+<span style="font-size: 16px">{{ w.label }}</span>
+<button type="button" onClick="{{ w.toggle }}" aria-pressed="{{ w.on }}" aria-label="{{ w.label }}" style="flex: none; position: relative; width: 51px; height: 31px; padding: 0; border: 0; border-radius: 999px; cursor: pointer; background: {{ w.bg }}; transition: background 0.2s"><span style="position: absolute; top: 2px; left: {{ w.knob }}px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; transition: left 0.2s"></span></button>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{ saveOpen }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 16px; right: 16px; bottom: 100px; padding: 16px; border-radius: 12px; background: #232327; border: 1px solid #3A3A40; box-shadow: 0 8px 28px rgba(0,0,0,0.55)">
+<sc-if value="{{ isEditing }}" hint-placeholder-val="{{ true }}">
+<div>
+<label for="dig-name" style="font-size: 14px; color: #A1A1AA">Name this Dig</label>
+<input id="dig-name" value="{{ saveName }}" onChange="{{ onName }}" style="display: block; box-sizing: border-box; width: 100%; height: 44px; margin-top: 6px; padding: 0 12px; border: 0; border-radius: 10px; outline: none; background: #18181B; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif">
+<div style="display: flex; gap: 10px; margin-top: 12px">
+<button type="button" onClick="{{ closeSave }}" style="flex: 1; height: 44px; border: 0; border-radius: 10px; cursor: pointer; background: #2C2C31; color: #F5F5F7; font: 600 15px Inter, system-ui, sans-serif">Cancel</button>
+<button type="button" onClick="{{ doSave }}" style="flex: 1; height: 44px; border: 0; border-radius: 10px; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 15px Inter, system-ui, sans-serif">Save</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ saved }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF5B2E" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600">Saved to Home</span>
+<a href="Home.dc.html" style="display: flex; align-items: center; height: 44px; padding: 0 8px; font-size: 15px; font-weight: 600">Open Home</a>
+</div>
+</sc-if>
+</div>
+</sc-if>
+
+<div style="flex: none; display: flex; gap: 10px; padding: 12px 16px 34px; background: #18181B; border-top: 1px solid #2A2A2F">
+<button type="button" onClick="{{ openSave }}" style="flex: 1; height: 48px; border: 0; border-radius: 12px; cursor: pointer; background: #232327; color: #F5F5F7; font: 600 15px Inter, system-ui, sans-serif">Save as Dig</button>
+<a href="Main.dc.html" style="flex: 1.4; height: 48px; border-radius: 12px; background: #FF5B2E; color: #160803; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; white-space: nowrap">Show {{ countTxt }} records</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.STY = [['House',210],['Deep House',312],['Techno',288],['Minimal',164],['Dub Techno',141],['Tech House',133],['Electro',96],['Breakbeat',81],['Ambient',74],['Downtempo',52],['Industrial',31],['Acid',28]];
+    this.FMT = ['12"','10"','7"','LP','EP','Single'];
+    this.TYP = [['orig','Original press'],['reiss','Reissue'],['ltd','Limited'],['wl','White label']];
+    this.GR = ['Any','G+','VG','VG+','NM','M'];
+    this.DEC = ['70s','80s','90s','00s','10s','20s'];
+    this.CTY = ['DE','UK','NL','US','SE','FR'];
+    this.SW = [['audio','Has playable audio'],['new','New since last visit'],['heard','Hide heard'],['passed','Show passed']];
+    this.BG = [['#1F3A5F','#E8E2D0'],['#2D1B3D','#F2A541'],['#111111','#D7263D'],['#6C8EAD','#F4F1EA'],['#C3423F','#FDE74C']];
+    this.state = { sty: { 'Dub Techno': true }, fmt: { '12"': true }, typ: {}, media: 3, sleeve: 0, gen: true, min: '5', max: '20', dec: {}, labels: ['Morrow Tone'], labIn: '', cty: {}, sw: { audio: true }, saveOpen: false, saveName: 'Dub techno 12in VG+ under €20', saved: false };
+  }
+  renderVals() {
+    const s = this.state;
+    const tog = (key, k) => () => this.setState({ [key]: { ...s[key], [k]: !s[key][k] }, saved: false });
+    const chip = (key, k, label, count) => {
+      const on = !!s[key][k];
+      return { label, count, on, toggle: tog(key, k), bg: on ? '#FF5B2E' : '#232327', fg: on ? '#160803' : '#F5F5F7', cfg: on ? '#160803' : '#8A8A93' };
+    };
+    const seg = (key) => this.GR.map((g, i) => ({ label: g, on: s[key] === i, pick: () => this.setState({ [key]: i, saved: false }),
+      bg: s[key] === i ? '#FF5B2E' : 'transparent', fg: s[key] === i ? '#160803' : '#A1A1AA' }));
+    const sw = (on, label, toggle) => ({ label, on, toggle, bg: on ? '#FF5B2E' : '#3A3A40', knob: on ? 22 : 2 });
+
+    const stySel = this.STY.filter(([k]) => s.sty[k]);
+    const fmtN = this.FMT.filter(k => s.fmt[k]).length;
+    const typN = this.TYP.filter(([k]) => s.typ[k]).length;
+    const decN = this.DEC.filter(k => s.dec[k]).length;
+    const ctyN = this.CTY.filter(k => s.cty[k]).length;
+    const mn = parseFloat(s.min), mx = parseFloat(s.max);
+    const hasMin = !isNaN(mn), hasMax = !isNaN(mx);
+
+    let n = 1284;
+    if (stySel.length) n = Math.min(1284, stySel.reduce((a, [, c]) => a + c, 0) * 0.9);
+    if (fmtN) n *= Math.min(1, 0.55 + 0.15 * fmtN);
+    if (typN) n *= Math.min(1, 0.1 + 0.2 * typN);
+    n *= [1, 0.95, 0.85, 0.6, 0.35, 0.12][s.media] * [1, 0.97, 0.9, 0.7, 0.45, 0.2][s.sleeve];
+    if (!s.gen) n *= 0.8;
+    if (hasMax || hasMin) n *= Math.min(1, Math.max(0.05, ((hasMax ? mx : 60) - (hasMin ? mn : 0)) / 60 + 0.1));
+    if (decN) n *= Math.min(1, 0.17 * decN);
+    if (s.labels.length) n *= Math.min(0.5, 0.08 * s.labels.length);
+    if (ctyN) n *= Math.min(1, 0.18 * ctyN);
+    if (s.sw.audio) n *= 0.9;
+    if (s.sw.new) n *= 0.06;
+    if (s.sw.heard) n *= 0.93;
+    if (s.sw.passed) n *= 1.05;
+    const count = Math.max(0, Math.round(n));
+
+    const usdLo = hasMin ? '$' + (mn * 1.08).toFixed(2) : '$0.00';
+    const usdHi = hasMax ? '$' + (mx * 1.08).toFixed(2) : 'any';
+    const blank = { sty: {}, fmt: {}, typ: {}, media: 0, sleeve: 0, gen: true, min: '', max: '', dec: {}, labels: [], labIn: '', cty: {}, sw: {}, saveOpen: false, saved: false };
+    const addLab = () => {
+      const v = s.labIn.trim();
+      if (!v || s.labels.includes(v)) { this.setState({ labIn: '' }); return; }
+      this.setState({ labels: [...s.labels, v], labIn: '', saved: false });
+    };
+    return {
+      bg: this.BG.map(([sl, lb]) => ({ sl, lb })),
+      styleChips: this.STY.map(([k, c]) => chip('sty', k, k, String(c))),
+      fmtChips: this.FMT.map(k => chip('fmt', k, k, '')),
+      typChips: this.TYP.map(([k, l]) => chip('typ', k, l, '')),
+      decChips: this.DEC.map(k => chip('dec', k, k, '')),
+      ctyChips: this.CTY.map(k => chip('cty', k, k, '')),
+      mediaOpts: seg('media'), sleeveOpts: seg('sleeve'),
+      genList: [sw(s.gen, 'Include generic or no sleeve', () => this.setState({ gen: !s.gen, saved: false }))],
+      swList: this.SW.map(([k, l]) => sw(!!s.sw[k], l, tog('sw', k))),
+      minV: s.min, maxV: s.max,
+      onMin: (e) => this.setState({ min: e.target.value.replace(/[^0-9.]/g, ''), saved: false }),
+      onMax: (e) => this.setState({ max: e.target.value.replace(/[^0-9.]/g, ''), saved: false }),
+      usdRange: '≈ ' + usdLo + ' – ' + usdHi,
+      labelTokens: s.labels.map(l => ({ label: l, aria: 'Remove ' + l, remove: () => this.setState({ labels: s.labels.filter(x => x !== l), saved: false }) })),
+      labIn: s.labIn, onLab: (e) => this.setState({ labIn: e.target.value }), addLab,
+      countTxt: count.toLocaleString('en-US'),
+      reset: () => this.setState(blank),
+      saveOpen: s.saveOpen, isEditing: s.saveOpen && !s.saved, saved: s.saved, saveName: s.saveName,
+      openSave: () => this.setState({ saveOpen: true, saved: false }),
+      closeSave: () => this.setState({ saveOpen: false }),
+      onName: (e) => this.setState({ saveName: e.target.value }),
+      doSave: () => this.setState({ saved: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

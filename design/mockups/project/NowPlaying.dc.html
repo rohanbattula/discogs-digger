@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Now Playing</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background-color: #0B0B0D; background-image: linear-gradient(180deg, {{ cur.tint }} 0%, #0B0B0D 78%); color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<span style="position: absolute; top: 10px; left: 50%; margin-left: -18px; width: 36px; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.35)"></span>
+
+<div style="position: absolute; inset: 0; padding: 40px 24px 34px; box-sizing: border-box; display: flex; flex-direction: column">
+
+<div style="display: flex; align-items: center; height: 44px; gap: 8px">
+<a href="Main.dc.html" aria-label="Close Now Playing" style="flex: none; width: 44px; height: 44px; margin-left: -12px; display: flex; align-items: center; justify-content: center; color: #F5F5F7"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></a>
+<div style="flex: 1; min-width: 0; text-align: center; display: flex; flex-direction: column">
+<span style="font-size: 13px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Playing from lowfreq_records</span>
+<span style="font-size: 13px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Dub techno 12in VG+ under $15</span>
+</div>
+<span style="flex: none; width: 32px; height: 44px"></span>
+</div>
+
+<div style="position: relative; width: 342px; height: 342px; margin-top: 8px; flex: none">
+<sc-if value="{{ showLoad }}" hint-placeholder-val="{{ false }}">
+<div style="width: 342px; height: 342px; border-radius: 10px; background: #232327"></div>
+</sc-if>
+<sc-if value="{{ showArt }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ flip }}" aria-label="Show YouTube video" style="width: 342px; height: 342px; padding: 0; border: 0; border-radius: 10px; cursor: pointer; background: {{ cur.sl }}; display: flex; align-items: center; justify-content: center; box-shadow: 0 18px 40px rgba(0,0,0,0.45)">
+<span style="width: 62%; height: 62%; border-radius: 50%; background: {{ cur.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span>
+</button>
+</sc-if>
+<sc-if value="{{ showVideo }}" hint-placeholder-val="{{ false }}">
+<div style="width: 342px; height: 342px; border-radius: 10px; background: #000000; border: 1px solid #2A2A2F; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px">
+<div style="width: 302px; height: 170px; border-radius: 8px; background: #121214; border: 1px solid #2A2A2F; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px">
+<span style="width: 52px; height: 52px; border-radius: 50%; background: #FF5B2E; color: #160803; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 4.5v15l12-7.5z"></path></svg></span>
+<span style="font-size: 14px; color: #A1A1AA">YouTube player</span>
+</div>
+<button type="button" onClick="{{ flip }}" style="height: 44px; padding: 0 16px; border-radius: 999px; border: 0; cursor: pointer; background: #232327; color: #F5F5F7; font: 600 14px Inter, system-ui, sans-serif">Show artwork</button>
+</div>
+</sc-if>
+<sc-if value="{{ passedMsg }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 12px; right: 12px; bottom: 12px; height: 40px; border-radius: 10px; background: rgba(24,24,27,0.95); display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 500">Passed · hidden at all sellers</div>
+</sc-if>
+</div>
+
+<div style="margin-top: 14px; height: 92px; flex: none; display: flex; flex-direction: column; gap: 3px; justify-content: flex-start">
+<sc-if value="{{ showLoad }}" hint-placeholder-val="{{ false }}">
+<span style="height: 22px; width: 220px; border-radius: 4px; background: #2C2C31; margin-top: 2px"></span>
+<span style="height: 16px; width: 260px; border-radius: 4px; background: #232327; margin-top: 6px"></span>
+<span style="height: 13px; width: 200px; border-radius: 4px; background: #232327; margin-top: 6px"></span>
+<span style="height: 13px; width: 280px; border-radius: 4px; background: #232327; margin-top: 4px"></span>
+</sc-if>
+<sc-if value="{{ notLoad }}" hint-placeholder-val="{{ true }}">
+<span style="font-size: 20px; line-height: 26px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.trackLine }}</span>
+<span style="font-size: 16px; line-height: 22px; color: #F5F5F7; opacity: 0.8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.artistLine }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.meta }}</span>
+<span style="font-size: 13px; line-height: 18px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.listing }}</span>
+</sc-if>
+</div>
+
+<div style="margin-top: 8px; flex: none">
+<button type="button" onClick="{{ seek }}" aria-label="Seek within track" style="display: flex; align-items: center; width: 100%; height: 24px; padding: 0; border: 0; background: none; cursor: pointer">
+<span style="position: relative; width: 100%; height: 5px; border-radius: 3px; background: rgba(255,255,255,0.22); overflow: hidden"><span style="position: absolute; left: 0; top: 0; bottom: 0; width: {{ pct }}%; background: #FF5B2E"></span></span>
+</button>
+<div style="display: flex; align-items: center; justify-content: space-between; height: 16px; margin-top: 2px; font-size: 13px; color: #A1A1AA"><span>{{ elapsed }}</span><span>{{ trackNo }}</span><span>-{{ remaining }}</span></div>
+</div>
+
+<div style="margin-top: 10px; flex: none; display: flex; align-items: flex-start; justify-content: space-between">
+<div style="display: flex; flex-direction: column; align-items: center; width: 70px">
+<button type="button" onClick="{{ prev }}" aria-label="Previous track" style="width: 64px; height: 64px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h2v14H6zM20 5v14L9 12z"></path></svg></button>
+<span style="font-size: 13px; line-height: 16px; color: #A1A1AA">Previous</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; width: 70px">
+<button type="button" onClick="{{ toggle }}" aria-label="{{ playAria }}" style="width: 64px; height: 64px; border: 0; border-radius: 50%; cursor: pointer; background: #F5F5F7; color: #0B0B0D; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ showPause }}" hint-placeholder-val="{{ true }}"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ showPlay }}" hint-placeholder-val="{{ false }}"><svg width="28" height="28" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg></sc-if>
+<sc-if value="{{ showLoad }}" hint-placeholder-val="{{ false }}"><span style="width: 24px; height: 24px; border-radius: 50%; border: 3px solid #C9C9CE; border-top-color: #0B0B0D; box-sizing: border-box; animation: spin 0.9s linear infinite"></span></sc-if>
+</button>
+<span style="font-size: 13px; line-height: 16px; color: #A1A1AA">{{ playWord }}</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; width: 70px">
+<button type="button" onClick="{{ next }}" aria-label="Next track" style="width: 64px; height: 64px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M16 5h2v14h-2zM4 5v14l11-7z"></path></svg></button>
+<span style="font-size: 13px; line-height: 16px; color: #A1A1AA">Next track</span>
+</div>
+<div style="display: flex; flex-direction: column; align-items: center; width: 82px">
+<button type="button" onClick="{{ nextRec }}" aria-label="Next record" style="width: 64px; height: 64px; border: 0; background: none; cursor: pointer; color: #FF5B2E; display: flex; align-items: center; justify-content: center"><svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="12" r="6.5"></circle><circle cx="9" cy="12" r="1.5"></circle><path d="M18 8l4 4-4 4"></path></svg></button>
+<span style="font-size: 13px; line-height: 16px; color: #FF5B2E; font-weight: 600">Next record</span>
+</div>
+</div>
+
+<div style="margin-top: 12px; flex: none; display: flex; gap: 8px">
+<button type="button" onClick="{{ pass }}" aria-label="Pass this record" style="flex: 1; height: 44px; border: 0; border-radius: 12px; cursor: pointer; background: rgba(255,255,255,0.12); color: #F5F5F7; font: 600 15px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Pass</button>
+<button type="button" onClick="{{ like }}" aria-pressed="{{ liked }}" aria-label="{{ likeAria }}" style="flex: 1; height: 44px; border: 0; border-radius: 12px; cursor: pointer; background: {{ likeBg }}; color: {{ likeFg }}; font: 600 15px Inter, system-ui, sans-serif; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="{{ likeFill }}" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg>{{ likeWord }}</button>
+<a href="BuyBrowser.dc.html" style="flex: 1; height: 44px; border-radius: 12px; background: rgba(255,255,255,0.12); color: #F5F5F7; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 7h14l-1.2 11H6.2zM9 7a3 3 0 0 1 6 0"></path></svg>Buy</a>
+</div>
+
+<div style="margin-top: 8px; flex: none; display: flex; gap: 8px">
+<button type="button" onClick="{{ toggleSkim }}" aria-pressed="{{ skim }}" style="flex: 1.5; min-width: 0; height: 44px; padding: 0 8px; border: 0; border-radius: 999px; cursor: pointer; background: {{ skimBg }}; color: {{ skimFg }}; font: 600 14px Inter, system-ui, sans-serif; white-space: nowrap">Skim 30% · 20s</button>
+<a href="Queue.dc.html" style="flex: 1; height: 44px; border-radius: 999px; background: rgba(255,255,255,0.12); color: #F5F5F7; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h12M4 12h12M4 18h8M19 14v6M16 17l3-3 3 3"></path></svg>Queue</a>
+<a href="ReleaseDetail.dc.html" style="flex: 1; height: 44px; border-radius: 999px; background: rgba(255,255,255,0.12); color: #F5F5F7; font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 6px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 11v5M12 8h.01"></path></svg>Release</a>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.REC = [
+      {artist:'Maren Ochs',title:'Dub Atlas Vol. 2',label:'Basalt Dub',cat:'BD-02',year:2008,fmt:'10" Limited',media:'VG+',sleeve:'VG+',price:24,sl:'#22303C',lb:'#7FB7BE',tracks:[['A','Atlas Drift',490],['B','Low Meridian',442]]},
+      {artist:'Halden Rue',title:'Subsurface EP',label:'Morrow Tone',cat:'MT-014',year:2003,fmt:'12" EP',media:'VG+',sleeve:'Generic',price:14,sl:'#1F3A5F',lb:'#E8E2D0',tracks:[['A1','Subsurface',372],['A2','Ballast',348],['B1','Chamber Echo',423]]},
+      {artist:'Kenji Varela',title:'Electro Cab',label:'Wirefront',cat:'WF-021',year:1999,fmt:'12"',media:'VG+',sleeve:'VG',price:12,sl:'#C3423F',lb:'#FDE74C',tracks:[['A','Electro Cab',390],['B','Cab Dub',365]]},
+      {artist:'Pia Kohlmann',title:'Glass Garden',label:'Low Orbit',cat:'LO-08',year:2002,fmt:'LP',media:'VG+',sleeve:'VG',price:19,sl:'#A8DADC',lb:'#1D3557',tracks:[['A1','Glasshouse',340],['A2','Pane Light',312],['B1','Greenhouse Hum',404],['B2','Last Frost',288]]}
+    ];
+    this.state = { idx: 0, track: 0, playing: true, prog: 118, base: 0, flipped: false, liked: {}, skim: false, loading: false, passed: false };
+  }
+  componentDidMount() { this.t = setInterval(() => this.tick(), 1000); }
+  componentWillUnmount() { clearInterval(this.t); clearTimeout(this.lt); clearTimeout(this.pt); }
+  start(i, t, skim) { return skim ? Math.floor(this.REC[i].tracks[t][2] * 0.3) : 0; }
+  go(patch) {
+    clearTimeout(this.lt);
+    this.setState({ ...patch, loading: true });
+    this.lt = setTimeout(() => this.setState({ loading: false }), 600);
+  }
+  nextRecord() {
+    const s = this.state, i = (s.idx + 1) % this.REC.length, st = this.start(i, 0, s.skim);
+    this.go({ idx: i, track: 0, prog: st, base: st, playing: true });
+  }
+  nextTrack() {
+    const s = this.state, r = this.REC[s.idx];
+    if (s.track + 1 < r.tracks.length) {
+      const st = this.start(s.idx, s.track + 1, s.skim);
+      this.go({ track: s.track + 1, prog: st, base: st });
+    } else { this.nextRecord(); }
+  }
+  prevTrack() {
+    const s = this.state;
+    if (s.prog - s.base > 3 || s.track === 0) { this.setState({ prog: s.base }); return; }
+    const t = s.track - 1, st = this.start(s.idx, t, s.skim);
+    this.go({ track: t, prog: st, base: st });
+  }
+  tick() {
+    const s = this.state;
+    if (!s.playing || s.loading) return;
+    const d = this.REC[s.idx].tracks[s.track][2], p = s.prog + 1;
+    if ((s.skim && p - s.base >= 20) || p >= d) { this.nextTrack(); return; }
+    this.setState({ prog: p });
+  }
+  renderVals() {
+    const s = this.state, r = this.REC[s.idx], tr = r.tracks[s.track], d = tr[2];
+    const fmt = (n) => Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0');
+    const rgb = (h) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+    const mix = (a, b, t) => '#' + rgb(a).map((v, i) => Math.round(v + (rgb(b)[i] - v) * t).toString(16).padStart(2, '0')).join('');
+    const c = rgb(r.sl), lum = (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]) / 255;
+    const tint = lum > 0.4 ? mix(r.sl, '#0B0B0D', 0.6) : mix(r.sl, '#FFFFFF', 0.14);
+    const liked = !!s.liked[s.idx];
+    const cur = { sl: r.sl, lb: r.lb, tint,
+      trackLine: tr[0] + ' · ' + tr[1], artistLine: r.artist + ' — ' + r.title,
+      meta: r.label + ' · ' + r.cat + ' · ' + r.year + ' · ' + r.fmt,
+      listing: '€' + r.price.toFixed(2) + ' ≈ $' + (r.price * 1.08).toFixed(2) + ' · ' + r.media + ' / ' + r.sleeve + ' · lowfreq_records' };
+    return {
+      cur, showLoad: s.loading, notLoad: !s.loading,
+      showArt: !s.loading && !s.flipped, showVideo: !s.loading && s.flipped,
+      flip: () => this.setState({ flipped: !s.flipped }),
+      passedMsg: s.passed,
+      pct: Math.min(100, Math.round(s.prog / d * 1000) / 10),
+      elapsed: fmt(s.prog), remaining: fmt(Math.max(0, d - s.prog)),
+      trackNo: 'Track ' + (s.track + 1) + ' of ' + r.tracks.length,
+      seek: (e) => { const b = e.currentTarget.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX - b.left) / b.width)); this.setState({ prog: Math.round(f * d), base: s.skim ? Math.round(f * d) : s.base }); },
+      prev: () => this.prevTrack(), next: () => this.nextTrack(), nextRec: () => this.nextRecord(),
+      toggle: () => this.setState({ playing: !s.playing }),
+      playAria: s.playing ? 'Pause' : 'Play', playWord: s.playing ? 'Pause' : 'Play',
+      showPause: s.playing && !s.loading, showPlay: !s.playing && !s.loading,
+      pass: () => {
+        clearTimeout(this.pt);
+        this.setState({ passed: true });
+        this.pt = setTimeout(() => this.setState({ passed: false }), 2200);
+        this.nextRecord();
+      },
+      like: () => this.setState({ liked: { ...s.liked, [s.idx]: !liked } }),
+      liked, likeWord: liked ? 'In Crate' : 'Like', likeAria: liked ? 'Remove from Crate' : 'Like and add to Crate',
+      likeBg: liked ? '#FF5B2E' : 'rgba(255,255,255,0.12)', likeFg: liked ? '#160803' : '#F5F5F7',
+      likeFill: liked ? 'currentColor' : 'none',
+      skim: s.skim, skimBg: s.skim ? '#FF5B2E' : 'rgba(255,255,255,0.12)', skimFg: s.skim ? '#160803' : '#F5F5F7',
+      toggleSkim: () => this.setState({ skim: !s.skim, base: s.prog })
+    };
+  }
+}
+</script>
+</body>
+</html>

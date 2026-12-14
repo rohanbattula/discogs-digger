@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding: 50px 0 190px; box-sizing: border-box">
+
+<div style="padding: 44px 20px 0">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.5px">Search</h1>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; margin: 12px 20px 0; height: 44px; padding: 0 4px 0 12px; border-radius: 10px; background: #232327; color: #8A8A93">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input aria-label="Search" placeholder="Artist, title, label, cat#" value="{{ q }}" onChange="{{ onQ }}" style="flex: 1; min-width: 0; height: 44px; border: 0; outline: none; background: transparent; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif">
+<sc-if value="{{ hasQ }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ clearQ }}" aria-label="Clear search" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #8A8A93; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m9 9 6 6M15 9l-6 6"></path></svg></button></sc-if>
+</div>
+
+<div style="display: flex; margin: 12px 20px 0; padding: 2px; border-radius: 10px; background: #232327">
+<button type="button" onClick="{{ setSellers }}" aria-pressed="{{ isSellersTab }}" style="flex: 1; height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: 600 14px Inter, system-ui, sans-serif; background: {{ sellersBg }}; color: {{ sellersFg }}">Your sellers</button>
+<button type="button" onClick="{{ setCatalog }}" aria-pressed="{{ isCatalogTab }}" style="flex: 1; height: 40px; border: 0; border-radius: 8px; cursor: pointer; font: 600 14px Inter, system-ui, sans-serif; background: {{ catalogBg }}; color: {{ catalogFg }}">Catalog</button>
+</div>
+
+<sc-if value="{{ showRecent }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 18px 12px 0 20px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">Recent</h2>
+<button type="button" onClick="{{ clearRecent }}" style="height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 500 15px Inter, system-ui, sans-serif">Clear</button>
+</div>
+<sc-for list="{{ recent }}" as="x" hint-placeholder-count="4">
+<button type="button" onClick="{{ x.pick }}" style="display: flex; align-items: center; gap: 12px; width: 100%; height: 52px; padding: 0 20px; border: 0; border-bottom: 1px solid #1E1E22; background: none; cursor: pointer; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif; text-align: left"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#8A8A93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg><span style="flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ x.text }}</span></button>
+</sc-for>
+</sc-if>
+<sc-if value="{{ noRecent }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 40px 32px 0; text-align: center; font-size: 15px; color: #8A8A93">No recent searches</p>
+</sc-if>
+
+<sc-if value="{{ showSellers }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 14px 20px 4px; font-size: 14px; color: #A1A1AA">{{ sellersCount }}</p>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="3">
+<div style="padding: 12px 20px 14px; border-bottom: 1px solid #1E1E22">
+<a href="ReleaseDetail.dc.html" style="display: flex; align-items: center; gap: 12px; color: #F5F5F7">
+<span style="flex: none; width: 60px; height: 60px; border-radius: 6px; background: {{ g.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ g.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ g.title }} · {{ g.artist }}</span>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ g.meta }}</span>
+<span style="font-size: 13px; color: #8A8A93">{{ g.countTxt }} at your sellers</span>
+</span>
+</a>
+<a href="ReleaseDetail.dc.html" style="display: flex; gap: 10px; margin-top: 10px; color: #F5F5F7">
+<sc-for list="{{ g.copies }}" as="c" hint-placeholder-count="2">
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; background: #18181B">
+<span style="display: flex; align-items: center; justify-content: space-between; gap: 6px"><span style="min-width: 0; font-size: 13px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.seller }}</span><sc-if value="{{ c.isLow }}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #FF5B2E; color: #160803">Lowest</span></sc-if></span>
+<span style="font-size: 16px; font-weight: 600">{{ c.priceTxt }}</span>
+<span style="font-size: 13px; color: #8A8A93">{{ c.usd }}</span>
+<span style="align-self: flex-start; margin-top: 2px; font-size: 13px; font-weight: 600; padding: 1px 6px; border-radius: 4px; border: 1px solid #3A3A40">{{ c.cond }}</span>
+</span>
+</sc-for>
+</a>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{ showCatalog }}" hint-placeholder-val="{{ false }}">
+<p style="margin: 14px 20px 4px; font-size: 14px; color: #A1A1AA">{{ catalogCount }}</p>
+<sc-for list="{{ catalog }}" as="r" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 10px; min-height: 76px; padding: 8px 20px; border-bottom: 1px solid #1E1E22">
+<a href="ReleaseDetail.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: #F5F5F7">
+<span style="flex: none; width: 56px; height: 56px; border-radius: 6px; background: {{ r.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ r.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.title }}</span>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.artist }}</span>
+<span style="font-size: 13px; color: #8A8A93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.meta }}</span>
+</span>
+</a>
+<div style="flex: none; width: 108px; display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<sc-if value="{{ r.stocked }}" hint-placeholder-val="{{ true }}"><span style="font-size: 13px; font-weight: 600; padding: 4px 10px; border-radius: 999px; background: #232327; color: #F5F5F7; white-space: nowrap">{{ r.sellersTxt }}</span></sc-if>
+<sc-if value="{{ r.notStocked }}" hint-placeholder-val="{{ false }}">
+<span style="font-size: 13px; color: #8A8A93">Not stocked</span>
+<button type="button" onClick="{{ r.toggleWant }}" aria-pressed="{{ r.wanted }}" style="height: 44px; padding: 0 12px; border: 0; border-radius: 999px; cursor: pointer; white-space: nowrap; font: 600 14px Inter, system-ui, sans-serif; background: {{ r.wantBg }}; color: {{ r.wantFg }}">{{ r.wantLabel }}</button>
+</sc-if>
+</div>
+</div>
+</sc-for>
+<p style="margin: 16px 20px 0; font-size: 13px; color: #8A8A93">Catalog from the Discogs data dump of Dec 1, 2026.</p>
+</sc-if>
+
+<sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 32px; text-align: center">
+<p style="margin: 0; font-size: 17px; font-weight: 600">No results for "{{ q }}"</p>
+<p style="margin: 0; font-size: 14px; color: #A1A1AA">{{ noResultsHint }}</p>
+</div>
+</sc-if>
+</div>
+
+<div style="position: absolute; left: 8px; right: 8px; bottom: 91px; height: 60px; border-radius: 12px; background: rgba(44,44,48,0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 6px 20px rgba(0,0,0,0.45); overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px">
+<a href="NowPlaying.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #F5F5F7">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 6px; background: {{ cur.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ cur.lb }}"></span></span>
+<span style="min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.track }}</span><span style="font-size: 13px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.artist }} · {{ cur.title }}</span></span>
+</a>
+<button type="button" onClick="{{ togglePlay }}" aria-label="{{ playAria }}" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg></sc-if>
+</button>
+<button type="button" onClick="{{ next }}" aria-label="Next release" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5v14l8-7zM12 5v14l8-7z"></path></svg></button>
+<span style="position: absolute; left: 0; bottom: 0; height: 2px; width: {{ prog }}%; background: #FF5B2E"></span>
+</div>
+
+<nav aria-label="Tabs" style="position: absolute; left: 0; right: 0; bottom: 0; height: 83px; box-sizing: border-box; padding-top: 6px; background: rgba(24,24,27,0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid #2A2A2F; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></svg>Home</a>
+<a href="Search.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #FF5B2E; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search</a>
+<a href="Crate.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM5 9l2-4h10l2 4M9 13h6"></path></svg>Crate</a>
+<a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.MINI = [
+      {artist:'Maren Ochs',title:'Dub Atlas Vol. 2',sl:'#22303C',lb:'#7FB7BE',track:'A · Atlas Drift'},
+      {artist:'Halden Rue',title:'Subsurface EP',sl:'#1F3A5F',lb:'#E8E2D0',track:'A1 · Subsurface'},
+      {artist:'Kenji Varela',title:'Electro Cab',sl:'#C3423F',lb:'#FDE74C',track:'A · Electro Cab'}
+    ];
+    this.GROUPS = [
+      {title:'Dub Atlas Vol. 2',artist:'Maren Ochs',label:'Basalt Dub',cat:'BD-02',year:2008,styles:'Dub Techno',sl:'#22303C',lb:'#7FB7BE',
+        copies:[{seller:'lowfreq_records',sym:'€',price:24,rate:1.08,cond:'VG+ / VG+'},{seller:'deepcuts_ams',sym:'€',price:19,rate:1.08,cond:'VG / VG'}]},
+      {title:'Subsurface EP',artist:'Halden Rue',label:'Morrow Tone',cat:'MT-014',year:2003,styles:'Dub Techno Minimal',sl:'#1F3A5F',lb:'#E8E2D0',
+        copies:[{seller:'lowfreq_records',sym:'€',price:14,rate:1.08,cond:'VG+ / Gen'}]},
+      {title:'Fieldwork',artist:'Saoirse Nally',label:'Basalt Dub',cat:'BD-05',year:2010,styles:'Ambient Dub Techno',sl:'#2E3B2F',lb:'#C9B458',
+        copies:[{seller:'basement_grooves',sym:'£',price:12,rate:1.27,cond:'VG+ / VG+'},{seller:'lowfreq_records',sym:'€',price:21,rate:1.08,cond:'NM / VG+'}]}
+    ];
+    this.CAT = [
+      {id:1,title:'Dub Atlas Vol. 2',artist:'Maren Ochs',label:'Basalt Dub',year:2008,styles:'Dub Techno',n:2,sl:'#22303C',lb:'#7FB7BE'},
+      {id:2,title:'Subsurface EP',artist:'Halden Rue',label:'Morrow Tone',year:2003,styles:'Dub Techno Minimal',n:1,sl:'#1F3A5F',lb:'#E8E2D0'},
+      {id:3,title:'Fieldwork',artist:'Saoirse Nally',label:'Basalt Dub',year:2010,styles:'Ambient Dub Techno',n:2,sl:'#2E3B2F',lb:'#C9B458'},
+      {id:4,title:'Dub Atlas Vol. 1',artist:'Maren Ochs',label:'Basalt Dub',year:2006,styles:'Dub Techno',n:0,sl:'#1E2A33',lb:'#6FA3AB'},
+      {id:5,title:'Salt Flat Dub',artist:'Mika Dorn',label:'Deep Signal',year:2000,styles:'Dub Techno',n:0,sl:'#3B2F2F',lb:'#E0B872'},
+      {id:6,title:'Rain On Tin',artist:'Yuri Falk',label:'Morrow Tone',year:2004,styles:'Dub Techno Ambient',n:0,sl:'#26413C',lb:'#C8D6B9'},
+      {id:7,title:'Dubwise For Nobody',artist:'Okoye Lindqvist',label:'Pale Signal',year:2000,styles:'Deep House Dub',n:0,sl:'#3A2342',lb:'#E8A5B9'}
+    ];
+    this.state = { q: 'dub', seg: 'sellers', want: {}, recent: ['dub techno', 'maren ochs', 'morrow tone', 'basalt dub'], cur: 0, playing: true };
+  }
+  renderVals() {
+    const s = this.state;
+    const q = s.q.trim().toLowerCase();
+    const hit = (r) => !q || (r.title + ' ' + r.artist + ' ' + r.label + ' ' + (r.cat || '') + ' ' + r.styles).toLowerCase().includes(q);
+    const groups = this.GROUPS.filter(hit).map(g => {
+      const usd = g.copies.map(c => c.price * c.rate);
+      const low = Math.min(...usd);
+      return { ...g,
+        meta: g.label + ' · ' + g.cat + ' · ' + g.year,
+        countTxt: g.copies.length === 1 ? '1 copy' : g.copies.length + ' copies',
+        copies: g.copies.map(c => ({ ...c, priceTxt: c.sym + c.price.toFixed(2), usd: '≈ $' + (c.price * c.rate).toFixed(2),
+          isLow: g.copies.length > 1 && c.price * c.rate === low })) };
+    });
+    const nCopies = groups.reduce((a, g) => a + g.copies.length, 0);
+    const cat = this.CAT.filter(hit).map(r => {
+      const wanted = !!s.want[r.id];
+      return { ...r, stocked: r.n > 0, notStocked: r.n === 0, wanted,
+        sellersTxt: r.n === 1 ? '1 seller' : r.n + ' sellers',
+        meta: r.label + ' · ' + r.year,
+        wantLabel: wanted ? 'On wantlist' : 'Want',
+        wantBg: wanted ? '#FF5B2E' : '#232327', wantFg: wanted ? '#160803' : '#FF5B2E',
+        toggleWant: () => this.setState({ want: { ...s.want, [r.id]: !wanted } }) };
+    });
+    const isS = s.seg === 'sellers';
+    const hasQ = q.length > 0;
+    const recent = s.recent.map(t => ({ text: t, pick: () => this.setState({ q: t }) }));
+    return {
+      q: s.q, hasQ, onQ: (e) => this.setState({ q: e.target.value }), clearQ: () => this.setState({ q: '' }),
+      isSellersTab: isS, isCatalogTab: !isS,
+      sellersBg: isS ? '#3A3A40' : 'transparent', sellersFg: isS ? '#F5F5F7' : '#A1A1AA',
+      catalogBg: !isS ? '#3A3A40' : 'transparent', catalogFg: !isS ? '#F5F5F7' : '#A1A1AA',
+      setSellers: () => this.setState({ seg: 'sellers' }), setCatalog: () => this.setState({ seg: 'catalog' }),
+      showRecent: !hasQ && recent.length > 0, noRecent: !hasQ && recent.length === 0, recent,
+      clearRecent: () => this.setState({ recent: [] }),
+      showSellers: hasQ && isS && groups.length > 0, groups,
+      sellersCount: groups.length + (groups.length === 1 ? ' release · ' : ' releases · ') + nCopies + (nCopies === 1 ? ' copy' : ' copies') + ' at your 3 sellers',
+      showCatalog: hasQ && !isS && cat.length > 0, catalog: cat,
+      catalogCount: cat.length + ' Electronic vinyl ' + (cat.length === 1 ? 'release' : 'releases'),
+      noResults: hasQ && ((isS && groups.length === 0) || (!isS && cat.length === 0)),
+      noResultsHint: isS ? 'Try the Catalog tab to search all Electronic vinyl.' : 'Try a different artist, title or label.',
+      cur: this.MINI[s.cur], playing: s.playing, paused: !s.playing, prog: 34,
+      playAria: s.playing ? 'Pause' : 'Play',
+      togglePlay: () => this.setState({ playing: !s.playing }),
+      next: () => this.setState({ cur: (s.cur + 1) % this.MINI.length, playing: true })
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+
+<div style="position: absolute; left: 0; right: 0; top: 50px; height: 300px">
+<div style="position: absolute; left: 36px; top: 50px; width: 170px; height: 170px; border-radius: 10px; background: #1F3A5F; transform: rotate(-12deg); box-shadow: 0 10px 30px rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: #E8E2D0; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></div>
+<div style="position: absolute; left: 184px; top: 34px; width: 170px; height: 170px; border-radius: 10px; background: #C3423F; transform: rotate(9deg); box-shadow: 0 10px 30px rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: #FDE74C; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></div>
+<div style="position: absolute; left: 110px; top: 112px; width: 170px; height: 170px; border-radius: 10px; background: #22303C; transform: rotate(-3deg); box-shadow: 0 12px 34px rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: #7FB7BE; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></div>
+</div>
+
+<div style="position: absolute; left: 0; right: 0; top: 372px; padding: 0 28px; box-sizing: border-box">
+<h1 style="margin: 0; font-size: 40px; font-weight: 700; letter-spacing: -0.8px">Digger</h1>
+<p style="margin: 8px 0 0; font-size: 18px; line-height: 26px; color: #A1A1AA">Dig through a seller's electronic vinyl. Hear it, crate it, buy it.</p>
+
+<div style="margin-top: 28px">
+<sc-if value="{{ isIdle }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ start }}" style="width: 100%; height: 52px; border: 0; border-radius: 12px; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 17px Inter, system-ui, sans-serif">Sign in with Discogs</button>
+</sc-if>
+<sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; align-items: center; justify-content: space-between; height: 52px; padding: 0 6px 0 16px; border-radius: 12px; background: #18181B">
+<span style="display: flex; align-items: center; gap: 10px; font-size: 16px; color: #F5F5F7"><span style="width: 16px; height: 16px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #FF5B2E; animation: spin 0.9s linear infinite"></span>Waiting for discogs.com…</span>
+<button type="button" onClick="{{ cancel }}" style="height: 44px; padding: 0 14px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 16px Inter, system-ui, sans-serif">Cancel</button>
+</div>
+</sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 16px; border-radius: 12px; background: #18181B; font-size: 16px; font-weight: 500"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FF5B2E" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m8 12.5 3 3 5-6"></path></svg>Signed in as rohan.digs</div>
+<a href="Home.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 12px; background: #FF5B2E; color: #160803; font-size: 17px; font-weight: 600">Continue</a>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ notDone }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 14px 0 0; font-size: 13px; line-height: 19px; color: #8A8A93; text-align: center">Opens discogs.com to approve access. Digger reads your identity, the sellers you add and your wantlist.</p>
+</sc-if>
+</div>
+
+<p style="position: absolute; left: 28px; right: 28px; bottom: 44px; margin: 0; font-size: 13px; line-height: 18px; color: #8A8A93; text-align: center">Data from Discogs. Digger isn't affiliated with Discogs.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { phase: 'idle' };
+  }
+  componentWillUnmount() { clearTimeout(this.t); }
+  renderVals() {
+    const ph = this.state.phase;
+    return {
+      isIdle: ph === 'idle', isWaiting: ph === 'waiting', isDone: ph === 'done', notDone: ph !== 'done',
+      start: () => {
+        clearTimeout(this.t);
+        this.setState({ phase: 'waiting' });
+        this.t = setTimeout(() => this.setState({ phase: 'done' }), 2000);
+      },
+      cancel: () => { clearTimeout(this.t); this.setState({ phase: 'idle' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
