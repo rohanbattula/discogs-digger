@@ -195,7 +195,9 @@ def test_search_catalog_by_artist_and_catno(db_search, sample_xml):
     assert [r[0] for r in q(db_search, "select id from search_catalog('quiet sleeve')")] == [109]
     assert [r[0] for r in q(db_search, "select id from search_catalog('café')")] == [106]
     assert q(db_search, "select count(*) from search_catalog('zz')") == [(0,)]
-    assert q(db_search, "select count(*) from search_catalog('%%%')") == [(0,)]
+    # A query of only wildcards is escaped, so it matches nothing.
+    assert q(db_search, "select count(*) from search_catalog(%s)", "%%%") == [(0,)]
+    assert q(db_search, "select count(*) from search_catalog(%s)", "___") == [(0,)]
     with psycopg.connect(db_search, autocommit=True) as conn:
         conn.execute("set role anon")
         assert conn.execute("select count(*) from search_catalog('alpha')").fetchone() == (1,)
