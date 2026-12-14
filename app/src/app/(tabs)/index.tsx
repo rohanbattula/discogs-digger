@@ -6,7 +6,7 @@ import { Button } from '../../components/Button';
 import { ScreenShell } from '../../components/ScreenShell';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { formatCount, sellerStats, syncLabel } from '../../sellers/format';
-import { useSellers, useSuggestedSellers } from '../../sellers/hooks';
+import { useDigs, useSellers, useSuggestedSellers } from '../../sellers/hooks';
 import { SellerAvatar } from '../../sellers/SellerAvatar';
 import { isStale } from '../../sync/engine';
 import { colors, spacing, type } from '../../theme/tokens';
@@ -17,6 +17,7 @@ export default function Home() {
   const router = useRouter();
   const { sellers, loaded, removeSeller, setPinned } = useSellers();
   const suggested = useSuggestedSellers();
+  const digs = useDigs();
   const [now] = useState(() => Date.now());
 
   const open = (username: string) => router.push({ pathname: '/seller/[username]', params: { username } });
@@ -88,6 +89,42 @@ export default function Home() {
           })}
         </View>
       )}
+
+      {digs.digs.length > 0 ? (
+        <View style={{ marginTop: spacing.xxl }}>
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
+            Digs
+          </Text>
+          {digs.digs.map((d) => (
+            <Pressable
+              key={d.id}
+              accessibilityRole="button"
+              accessibilityLabel={`${d.name}, ${d.seller}`}
+              accessibilityHint="Long press to delete"
+              onPress={() => router.push({ pathname: '/seller/[username]', params: { username: d.seller, digId: d.id } })}
+              onLongPress={() =>
+                Alert.alert(`Delete ${d.name}?`, undefined, [
+                  { text: 'Delete', style: 'destructive', onPress: () => void digs.remove(d.id) },
+                  { text: 'Cancel', style: 'cancel' },
+                ])
+              }
+              style={{
+                minHeight: 56,
+                justifyContent: 'center',
+                borderBottomWidth: 1,
+                borderBottomColor: colors.hairline,
+              }}
+            >
+              <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
+                {d.name}
+              </Text>
+              <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
+                {d.seller}
+              </Text>
+            </Pressable>
+          ))}
+        </View>
+      ) : null}
 
       {suggested.length > 0 ? (
         <View style={{ marginTop: spacing.xxl }}>
