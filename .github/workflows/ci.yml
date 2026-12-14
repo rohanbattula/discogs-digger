@@ -72,6 +72,8 @@ jobs:
           SUPABASE_DB_URL: postgresql://postgres:postgres@localhost:5432/ci_run
         run: |
           python -m digger_pipeline run --file discogs_20260101_releases.xml.gz
+          # a second load updates in place and must leave the same rows
+          python -m digger_pipeline run --file discogs_20260101_releases.xml.gz
           python -m digger_pipeline size
           count=$(psql -h localhost -U postgres -d ci_run -tAc "select count(*) from get_releases(array[101,104,105,106,107,108,109,111,102,103,110,112]::bigint[])")
           test "$count" = "8"
