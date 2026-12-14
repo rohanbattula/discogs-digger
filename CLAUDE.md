@@ -5,7 +5,7 @@ playlist, crate what you like, and buy on discogs.com. Spec: `docs/REQUIREMENTS.
 requirements interview are in `docs/DECISIONS.md`; where they differ from the spec, the decisions win.
 
 ## Layout (monorepo, NFR-6)
-- `app/`: Expo React Native app (TypeScript strict). Not started.
+- `app/`: Expo React Native app (TypeScript strict; checks: `cd app && npm run typecheck && npm run lint && npm test`).
 - `pipeline/`: monthly Discogs data dump to Supabase loader. Not started.
 - `supabase/`: migrations and the `get_releases` function. Not started.
 - `design/mockups/`: source of the mockup canvas (https://claude.ai/artifact/2dwvvo52SZkX9uTuDwPWx8).
