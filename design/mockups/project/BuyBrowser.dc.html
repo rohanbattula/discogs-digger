@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>In-app browser</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+
+<div style="position: absolute; inset: 0; background: #0B0B0D">
+<div style="text-align: center; padding-top: 16px; font-size: 17px; font-weight: 600; color: #3A3A40">Crate</div>
+</div>
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.55)"></div>
+
+<div style="position: absolute; top: 44px; left: 0; right: 0; bottom: 0; border-radius: 14px 14px 0 0; background: #18181B; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 -8px 30px rgba(0,0,0,0.5)">
+
+<div style="flex: none; display: flex; justify-content: center; padding-top: 6px"><span style="width: 36px; height: 5px; border-radius: 3px; background: #3A3A40"></span></div>
+
+<div style="flex: none; display: flex; align-items: center; height: 52px; padding: 0 4px">
+<a href="Crate.dc.html" aria-label="Close" style="flex: none; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F5F5F7"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+<div style="flex: 1; min-width: 0; text-align: center">
+<div style="display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 15px; font-weight: 600"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#A1A1AA" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>discogs.com</div>
+<div style="font-size: 13px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 6px">{{ pageTitle }}</div>
+</div>
+<button type="button" onClick="{{ reload }}" aria-label="Reload" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v5h-5"></path></svg></button>
+</div>
+
+<div style="flex: none; display: flex; justify-content: center; padding-bottom: 8px">
+<span style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: #232327; font-size: 13px; color: #F5F5F7">
+<span style="display: flex; align-items: flex-end; gap: 2px; height: 12px"><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out infinite"></span><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.2s infinite"></span><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.4s infinite"></span></span>
+Atlas Drift
+</span>
+</div>
+
+<div style="flex: 1; min-height: 0; position: relative; background: #E9E9ED; color: #1C1C1F">
+<span style="position: absolute; top: 0; left: 0; z-index: 2; height: 3px; width: {{ barW }}%; opacity: {{ barOp }}; background: #FF5B2E; transition: width 0.35s linear, opacity 0.25s ease"></span>
+<div style="position: absolute; inset: 0; overflow-y: auto">
+
+<div style="display: flex; align-items: center; gap: 10px; height: 48px; padding: 0 16px; background: #D5D5DB">
+<span style="width: 72px; height: 20px; border-radius: 4px; background: #A9A9B3"></span>
+<span style="flex: 1"></span>
+<span style="width: 28px; height: 8px; border-radius: 4px; background: #B9B9C2"></span>
+<span style="width: 28px; height: 8px; border-radius: 4px; background: #B9B9C2"></span>
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#6A6A74" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+</div>
+
+<sc-if value="{{ isItem }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 16px 16px 24px">
+<div style="height: 170px; border-radius: 4px; background: #D0D0D7; display: flex; align-items: center; justify-content: center"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="#8A8A94" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><circle cx="9" cy="10" r="1.6"></circle><path d="m21 16-5-5-8 9"></path></svg></div>
+<h2 style="margin: 14px 0 0; font-size: 20px; font-weight: 700; line-height: 26px">Halden Rue – Subsurface EP</h2>
+<p style="margin: 6px 0 0; font-size: 18px; font-weight: 600">€14.00 + shipping</p>
+<p style="margin: 6px 0 0; font-size: 15px; color: #3A3A42">Media: VG+ · Sleeve: Generic</p>
+<p style="margin: 4px 0 0; font-size: 14px; color: #55555E">Sold by lowfreq_records · 99.6% positive · Berlin, DE</p>
+<div style="display: flex; flex-direction: column; gap: 8px; margin-top: 14px"><span style="height: 10px; border-radius: 5px; background: #C4C4CC"></span><span style="height: 10px; width: 92%; border-radius: 5px; background: #C4C4CC"></span><span style="height: 10px; width: 64%; border-radius: 5px; background: #C4C4CC"></span></div>
+<button type="button" onClick="{{ addToCart }}" style="margin-top: 18px; width: 100%; height: 46px; border: 0; border-radius: 6px; cursor: pointer; background: #2F2F36; color: #FFFFFF; font: 600 16px Inter, system-ui, sans-serif">Add to Cart</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isAdded }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 28px 16px 24px">
+<div style="display: flex; align-items: center; gap: 10px"><span style="width: 36px; height: 36px; border-radius: 50%; background: #2F2F36; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"></path></svg></span><h2 style="margin: 0; font-size: 20px; font-weight: 700">Added to your cart</h2></div>
+<div style="display: flex; align-items: center; gap: 12px; margin-top: 18px; padding: 12px; border-radius: 6px; background: #DADAE0">
+<span style="flex: none; width: 52px; height: 52px; border-radius: 4px; background: #C4C4CC"></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Halden Rue – Subsurface EP</span><span style="font-size: 14px; color: #55555E">€14.00 · from lowfreq_records</span></span>
+</div>
+<button type="button" onClick="{{ openCart }}" style="margin-top: 18px; width: 100%; height: 46px; border: 0; border-radius: 6px; cursor: pointer; background: #2F2F36; color: #FFFFFF; font: 600 16px Inter, system-ui, sans-serif">View cart</button>
+<button type="button" onClick="{{ backToItem }}" style="margin-top: 10px; width: 100%; height: 46px; border: 1px solid #8A8A94; border-radius: 6px; cursor: pointer; background: transparent; color: #1C1C1F; font: 600 16px Inter, system-ui, sans-serif">Continue browsing</button>
+</div>
+</sc-if>
+
+<sc-if value="{{ isCart }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 20px 16px 24px">
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">Your cart</h2>
+<p style="margin: 4px 0 0; font-size: 14px; color: #55555E">2 items from 1 seller · lowfreq_records</p>
+<div style="display: flex; flex-direction: column; gap: 10px; margin-top: 16px">
+<sc-for list="{{ cartItems }}" as="c" hint-placeholder-count="2">
+<div style="display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 6px; background: #DADAE0">
+<span style="flex: none; width: 48px; height: 48px; border-radius: 4px; background: #C4C4CC"></span>
+<span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ c.title }}</span>
+<span style="flex: none; font-size: 15px; font-weight: 600">{{ c.price }}</span>
+</div>
+</sc-for>
+</div>
+<div style="display: flex; justify-content: space-between; margin-top: 16px; font-size: 16px; font-weight: 700"><span>Subtotal</span><span>€38.00</span></div>
+<button type="button" style="margin-top: 18px; width: 100%; height: 46px; border: 0; border-radius: 6px; cursor: pointer; background: #2F2F36; color: #FFFFFF; font: 600 16px Inter, system-ui, sans-serif">Checkout</button>
+</div>
+</sc-if>
+
+</div>
+</div>
+
+<div style="flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; background: #18181B; border-top: 1px solid #2A2A2F; font-size: 13px; color: #A1A1AA; text-align: center">
+<sc-if value="{{ notSafari }}" hint-placeholder-val="{{ true }}"><span>Sign-in not working?</span><button type="button" onClick="{{ openSafari }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Open in Safari view</button></sc-if>
+<sc-if value="{{ safari }}" hint-placeholder-val="{{ false }}"><span>Opened in Safari view</span><button type="button" onClick="{{ closeSafari }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Dismiss</button></sc-if>
+</div>
+
+<div style="flex: none; height: 83px; box-sizing: border-box; padding-top: 6px; background: #18181B; border-top: 1px solid #2A2A2F; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<button type="button" onClick="{{ goBack }}" aria-label="Back" aria-disabled="{{ backOff }}" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; border: 0; background: none; cursor: pointer; color: #F5F5F7; opacity: {{ backOp }}; font: 500 11px Inter, system-ui, sans-serif"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg>Back</button>
+<button type="button" disabled="disabled" aria-label="Forward" aria-disabled="true" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; border: 0; background: none; color: #F5F5F7; opacity: 0.35; font: 500 11px Inter, system-ui, sans-serif"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg>Forward</button>
+<button type="button" onClick="{{ openCart }}" aria-label="Open cart" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; border: 0; background: none; cursor: pointer; color: {{ cartFg }}; font: 500 11px Inter, system-ui, sans-serif"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h2.5l2.2 11h10.6l2-8H6.5"></path><circle cx="9" cy="19.5" r="1.4"></circle><circle cx="17" cy="19.5" r="1.4"></circle></svg>Open cart</button>
+<button type="button" onClick="{{ openSafari }}" aria-label="Open in Safari" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; border: 0; background: none; cursor: pointer; color: #F5F5F7; font: 500 11px Inter, system-ui, sans-serif"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="m15.5 8.5-2 5-5 2 2-5z"></path></svg>Open in Safari</button>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.state = { stack: ['item'], barW: 0, barOp: 0, safari: false };
+    this.tm = [];
+  }
+  componentWillUnmount() { this.tm.forEach(clearTimeout); }
+  renderVals() {
+    const s = this.state;
+    const view = s.stack[s.stack.length - 1];
+    const go = (v) => this.setState({ stack: [...s.stack, v] });
+    const TITLES = { item: 'Halden Rue – Subsurface EP', added: 'Added to cart', cart: 'Your cart' };
+    const canBack = s.stack.length > 1;
+    return {
+      pageTitle: TITLES[view],
+      isItem: view === 'item', isAdded: view === 'added', isCart: view === 'cart',
+      cartItems: [{ title: 'Halden Rue – Subsurface EP', price: '€14.00' }, { title: 'Maren Ochs – Dub Atlas Vol. 2', price: '€24.00' }],
+      addToCart: () => go('added'),
+      openCart: () => { if (view !== 'cart') go('cart'); },
+      backToItem: () => this.setState({ stack: ['item'] }),
+      goBack: () => { if (canBack) this.setState({ stack: s.stack.slice(0, -1) }); },
+      backOff: !canBack, backOp: canBack ? 1 : 0.35,
+      cartFg: view === 'cart' ? '#FF5B2E' : '#F5F5F7',
+      barW: s.barW, barOp: s.barOp,
+      reload: () => {
+        this.tm.forEach(clearTimeout);
+        this.setState({ barW: 15, barOp: 1 });
+        this.tm = [
+          setTimeout(() => this.setState({ barW: 70 }), 150),
+          setTimeout(() => this.setState({ barW: 100 }), 600),
+          setTimeout(() => this.setState({ barOp: 0 }), 950),
+          setTimeout(() => this.setState({ barW: 0 }), 1250)
+        ];
+      },
+      safari: s.safari, notSafari: !s.safari,
+      openSafari: () => this.setState({ safari: true }),
+      closeSafari: () => this.setState({ safari: false })
+    };
+  }
+}
+</script>
+</body>
+</html>

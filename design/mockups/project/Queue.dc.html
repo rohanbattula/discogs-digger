@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Queue</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background-color: #0B0B0D; background-image: linear-gradient(180deg, {{ tint }} 0%, #0B0B0D 42%); color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding: 50px 0 70px; box-sizing: border-box">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px">
+<a href="NowPlaying.dc.html" aria-label="Close queue" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; color: #F5F5F7"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 9l7 7 7-7"></path></svg></a>
+<span style="font-size: 17px; font-weight: 600">Queue</span>
+<span style="width: 44px; height: 44px"></span>
+</div>
+
+<div style="display: flex; align-items: center; gap: 12px; margin: 8px 20px 0; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.08)">
+<span style="flex: none; width: 56px; height: 56px; border-radius: 6px; background: #22303C; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: #7FB7BE; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+<span style="font-size: 13px; font-weight: 600; color: #FF5B2E">Now playing</span>
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">A · Atlas Drift</span>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Maren Ochs · Dub Atlas Vol. 2</span>
+</span>
+<span style="flex: none; display: flex; align-items: flex-end; gap: 3px; height: 20px; margin-right: 6px"><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out infinite"></span><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.2s infinite"></span><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.4s infinite"></span></span>
+</div>
+
+<h2 style="margin: 22px 20px 0; font-size: 20px; font-weight: 700">Playing next</h2>
+<div style="display: flex; gap: 8px; padding: 10px 20px 0">
+<sc-for list="{{ modes }}" as="m" hint-placeholder-count="3">
+<button type="button" onClick="{{ m.toggle }}" aria-pressed="{{ m.on }}" style="flex: 1; height: 44px; border: 0; border-radius: 12px; cursor: pointer; background: {{ m.bg }}; color: {{ m.fg }}; font: 600 15px Inter, system-ui, sans-serif">{{ m.label }}</button>
+</sc-for>
+</div>
+
+<sc-if value="{{ skim }}" hint-placeholder-val="{{ true }}">
+<div style="margin: 12px 20px 0; padding: 14px; border-radius: 12px; background: #18181B; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; color: #A1A1AA">Start at</span>
+<div style="display: flex; padding: 2px; gap: 2px; border-radius: 10px; background: #232327">
+<sc-for list="{{ startOpts }}" as="o" hint-placeholder-count="3">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; height: 40px; border: 0; border-radius: 8px; cursor: pointer; background: {{ o.bg }}; color: {{ o.fg }}; font: 600 14px Inter, system-ui, sans-serif">{{ o.label }}</button>
+</sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 14px; color: #A1A1AA">Advance after</span>
+<div style="display: flex; padding: 2px; gap: 2px; border-radius: 10px; background: #232327">
+<sc-for list="{{ advOpts }}" as="o" hint-placeholder-count="3">
+<button type="button" onClick="{{ o.pick }}" aria-pressed="{{ o.on }}" style="flex: 1; height: 40px; border: 0; border-radius: 8px; cursor: pointer; background: {{ o.bg }}; color: {{ o.fg }}; font: 600 14px Inter, system-ui, sans-serif">{{ o.label }}</button>
+</sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+<h2 style="margin: 24px 20px 0; font-size: 20px; font-weight: 700">This record</h2>
+<div style="display: flex; align-items: center; gap: 12px; margin: 8px 20px 0; height: 56px; padding: 0 14px; border-radius: 12px; background: #18181B">
+<span style="flex: none; width: 28px; font-size: 14px; color: #A1A1AA">B</span>
+<span style="flex: 1; min-width: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Low Meridian</span>
+<span style="flex: none; font-size: 14px; color: #A1A1AA">7:22</span>
+</div>
+
+<h2 style="margin: 24px 20px 0; font-size: 20px; font-weight: 700">Up next · {{ count }}</h2>
+<p style="margin: 2px 20px 0; font-size: 13px; line-height: 18px; color: #A1A1AA">From Dub techno 12in VG+ under $15 · 38 records</p>
+
+<sc-if value="{{ hasItems }}" hint-placeholder-val="{{ true }}">
+<div style="padding: 6px 0 0">
+<sc-for list="{{ items }}" as="r" hint-placeholder-count="6">
+<div style="display: flex; align-items: center; gap: 12px; height: 68px; padding: 0 4px 0 20px; border-bottom: 1px solid #1E1E22">
+<span style="flex: none; width: 48px; height: 48px; border-radius: 6px; background: {{ r.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ r.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px">
+<span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.title }}</span>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.artist }}</span>
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #8A8A93; white-space: nowrap">{{ r.trackTxt }}<sc-if value="{{ r.pre }}" hint-placeholder-val="{{ false }}"><span style="font-size: 13px; line-height: 17px; padding: 0 7px; border-radius: 999px; background: #232327; color: #4DA3FF">Preloaded</span></sc-if></span>
+</span>
+<button type="button" onClick="{{ r.remove }}" aria-label="{{ r.removeAria }}" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #A1A1AA; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8 12h8"></path></svg></button>
+<span aria-hidden="true" style="flex: none; width: 32px; height: 44px; margin-right: 8px; color: #8A8A93; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 8h16M4 12h16M4 16h16"></path></svg></span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="padding: 36px 32px; text-align: center; font-size: 15px; color: #A1A1AA">Queue is empty</div>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.ITEMS = [
+      {id:1,title:'Subsurface EP',artist:'Halden Rue',tracks:3,sl:'#1F3A5F',lb:'#E8E2D0'},
+      {id:5,title:'Electro Cab',artist:'Kenji Varela',tracks:2,sl:'#C3423F',lb:'#FDE74C'},
+      {id:12,title:'Glass Garden',artist:'Pia Kohlmann',tracks:4,sl:'#A8DADC',lb:'#1D3557'},
+      {id:4,title:'Tidal Grammar',artist:'Ines Arbeloa',tracks:5,sl:'#6C8EAD',lb:'#F4F1EA'},
+      {id:8,title:'Shelf Life',artist:'The Quiet Engineers',tracks:3,sl:'#3E6259',lb:'#F7C59F'},
+      {id:10,title:'Lagos Pulse',artist:'Teo Amadou',tracks:3,sl:'#E07A5F',lb:'#3D405B'}
+    ];
+    this.SHUF = { 10: 0, 1: 1, 4: 2, 12: 3, 8: 4, 5: 5 };
+    this.state = { shuffle: false, repeat: false, skim: true, start: 30, adv: 20, removed: {} };
+  }
+  renderVals() {
+    const s = this.state;
+    let list = this.ITEMS.filter(r => !s.removed[r.id]);
+    if (s.shuffle) list = list.slice().sort((a, b) => this.SHUF[a.id] - this.SHUF[b.id]);
+    const items = list.map((r, i) => ({ ...r,
+      trackTxt: r.tracks + ' tracks', pre: i < 2, removeAria: 'Remove ' + r.title + ' from queue',
+      remove: () => this.setState({ removed: { ...s.removed, [r.id]: true } }) }));
+    const modeDefs = [['shuffle', 'Shuffle'], ['repeat', 'Repeat'], ['skim', 'Skim']];
+    const modes = modeDefs.map(([k, label]) => ({ label, on: s[k],
+      bg: s[k] ? '#FF5B2E' : 'rgba(255,255,255,0.12)', fg: s[k] ? '#160803' : '#F5F5F7',
+      toggle: () => this.setState({ [k]: !s[k] }) }));
+    const seg = (vals, key, suffix) => vals.map(v => ({ label: v + suffix, on: s[key] === v,
+      bg: s[key] === v ? '#FF5B2E' : 'transparent', fg: s[key] === v ? '#160803' : '#F5F5F7',
+      pick: () => this.setState({ [key]: v }) }));
+    return {
+      tint: '#2A3A47', items, count: items.length, hasItems: items.length > 0, isEmpty: items.length === 0,
+      modes, skim: s.skim,
+      startOpts: seg([15, 30, 50], 'start', '%'), advOpts: seg([10, 20, 30], 'adv', 's')
+    };
+  }
+}
+</script>
+</body>
+</html>

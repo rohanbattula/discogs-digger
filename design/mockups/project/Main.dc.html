@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Seller dig list</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes eq{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding: 50px 0 190px; box-sizing: border-box">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px">
+<a href="Home.dc.html" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px; font-size: 17px; color: #FF5B2E"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"></path></svg>Home</a>
+<div style="display: flex; align-items: center; gap: 4px">
+<span style="display: flex; align-items: center; gap: 6px; font-size: 13px; color: #A1A1AA"><span style="width: 11px; height: 11px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #A1A1AA; animation: spin 0.9s linear infinite"></span>Updating…</span>
+<button type="button" aria-label="Seller options" style="width: 44px; height: 44px; border: 0; background: none; color: #FF5B2E; cursor: pointer; display: flex; align-items: center; justify-content: center"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+</div>
+</div>
+
+<div style="padding: 2px 20px 0">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.5px">lowfreq_records</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #A1A1AA">99.6% positive · Berlin, DE · 1,284 electronic vinyl · synced 2h ago</p>
+</div>
+
+<div style="display: flex; gap: 10px; padding: 16px 20px 0">
+<a href="NowPlaying.dc.html" style="flex: 1; height: 48px; border-radius: 12px; background: #232327; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600; color: #FF5B2E"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9.5-5.5z" fill="currentColor"></path></svg>Play</a>
+<a href="NowPlaying.dc.html" style="flex: 1; height: 48px; border-radius: 12px; background: #232327; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 16px; font-weight: 600; color: #FF5B2E"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"></path></svg>Shuffle</a>
+<button type="button" onClick="{{ toggleSkim }}" aria-pressed="{{ skim }}" style="width: 84px; height: 48px; border-radius: 12px; border: 0; cursor: pointer; font: 600 15px Inter, system-ui, sans-serif; background: {{ skimBg }}; color: {{ skimFg }}">Skim</button>
+</div>
+
+<div style="display: flex; align-items: center; gap: 8px; margin: 14px 20px 0; height: 40px; padding: 0 12px; border-radius: 10px; background: #232327; color: #8A8A93">
+<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input id="seller-search" aria-label="Search this seller" placeholder="Artist, title, label, cat#" value="{{ q }}" onChange="{{ onQ }}" style="flex: 1; min-width: 0; height: 40px; border: 0; outline: none; background: transparent; color: #F5F5F7; font: 16px Inter, system-ui, sans-serif">
+</div>
+
+<div style="display: flex; gap: 8px; overflow-x: auto; padding: 12px 20px 4px; scrollbar-width: none">
+<a href="FilterPanel.dc.html" style="flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A3A40; color: #F5F5F7; font-size: 14px; font-weight: 500"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"></path><circle cx="16" cy="6" r="2"></circle><circle cx="10" cy="12" r="2"></circle><circle cx="18" cy="18" r="2"></circle></svg>Filters · {{ activeCount }}</a>
+<sc-for list="{{ chips }}" as="c" hint-placeholder-count="6">
+<button type="button" onClick="{{ c.toggle }}" aria-pressed="{{ c.on }}" style="flex: none; height: 34px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap; background: {{ c.bg }}; color: {{ c.fg }}">{{ c.label }}</button>
+</sc-for>
+</div>
+
+<div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 12px 6px 20px">
+<span style="font-size: 14px; color: #A1A1AA">{{ count }} records</span>
+<div style="display: flex; align-items: center">
+<button type="button" onClick="{{ cycleSort }}" style="height: 44px; padding: 0 8px; border: 0; background: none; cursor: pointer; display: flex; align-items: center; gap: 6px; color: #FF5B2E; font: 500 14px Inter, system-ui, sans-serif"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"></path></svg>{{ sortLabel }}</button>
+<button type="button" aria-label="List view" onClick="{{ setList }}" style="width: 40px; height: 44px; border: 0; background: none; cursor: pointer; color: {{ listFg }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"></path></svg></button>
+<button type="button" aria-label="Grid view" onClick="{{ setGrid }}" style="width: 40px; height: 44px; border: 0; background: none; cursor: pointer; color: {{ gridFg }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg></button>
+</div>
+</div>
+
+<sc-if value="{{ isList }}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="6">
+<div style="position: relative; height: 100px; overflow: hidden">
+<div style="position: absolute; top: 0; bottom: 0; right: 0; display: flex">
+<button type="button" onClick="{{ r.pass }}" style="width: 76px; border: 0; cursor: pointer; background: #3A3A40; color: #F5F5F7; font: 600 13px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg>Pass</button>
+<button type="button" onClick="{{ r.like }}" style="width: 76px; border: 0; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 13px Inter, system-ui, sans-serif; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg>{{ r.likeWord }}</button>
+</div>
+<div style="position: absolute; inset: 0; background: #0B0B0D; display: flex; align-items: center; gap: 12px; padding: 0 4px 0 20px; transform: translateX({{ r.dx }}px); transition: transform 0.22s ease">
+<button type="button" onClick="{{ r.play }}" aria-label="{{ r.playAria }}" style="position: relative; flex: none; width: 60px; height: 60px; padding: 0; border: 0; border-radius: 6px; cursor: pointer; background: {{ r.sl }}; display: flex; align-items: center; justify-content: center">
+<span style="width: 62%; height: 62%; border-radius: 50%; background: {{ r.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span>
+<sc-if value="{{ r.isCur }}" hint-placeholder-val="{{ false }}"><span style="position: absolute; inset: 0; border-radius: 6px; background: rgba(0,0,0,0.55); display: flex; align-items: flex-end; justify-content: center; gap: 3px; padding-bottom: 20px"><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out infinite"></span><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.2s infinite"></span><span style="width: 4px; height: 18px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.4s infinite"></span></span></sc-if>
+</button>
+<a href="ReleaseDetail.dc.html" style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; color: #F5F5F7; opacity: {{ r.dim }}">
+<span style="display: flex; align-items: center; gap: 6px; min-width: 0"><sc-if value="{{ r.isNew }}" hint-placeholder-val="{{ false }}"><span style="flex: none; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 4px; background: #4DA3FF; color: #04121F">NEW</span></sc-if><span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{ r.titleColor }}">{{ r.title }}</span></span>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.artist }}</span>
+<span style="font-size: 13px; color: #8A8A93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.meta }}</span>
+<span style="display: flex; gap: 4px; margin-top: 3px; overflow: hidden"><sc-for list="{{ r.tags }}" as="t" hint-placeholder-count="2"><span style="flex: none; font-size: 13px; line-height: 18px; padding: 0 7px; border-radius: 999px; background: #232327; color: {{ t.fg }}">{{ t.label }}</span></sc-for></span>
+</a>
+<div style="flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px">
+<span style="display: flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600"><sc-if value="{{ r.liked }}" hint-placeholder-val="{{ false }}"><svg width="13" height="13" viewBox="0 0 24 24" fill="#FF5B2E" aria-label="In Crate" role="img"><path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"></path></svg></sc-if>{{ r.priceTxt }}</span>
+<span style="font-size: 13px; color: #8A8A93">{{ r.usd }}</span>
+<span style="font-size: 13px; font-weight: 600; color: #F5F5F7; padding: 1px 6px; border-radius: 4px; border: 1px solid #3A3A40">{{ r.cond }}</span>
+</div>
+<button type="button" onClick="{{ r.more }}" aria-label="{{ r.moreAria }}" style="flex: none; width: 36px; height: 60px; border: 0; background: none; cursor: pointer; color: #8A8A93; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.8"></circle><circle cx="12" cy="12" r="1.8"></circle><circle cx="12" cy="19" r="1.8"></circle></svg></button>
+</div>
+<div style="position: absolute; left: 92px; right: 0; bottom: 0; height: 1px; background: #1E1E22"></div>
+</div>
+</sc-for>
+</sc-if>
+
+<sc-if value="{{ isGrid }}" hint-placeholder-val="{{ false }}">
+<div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; padding: 8px 20px 0">
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; gap: 2px; opacity: {{ r.dim }}">
+<button type="button" onClick="{{ r.play }}" aria-label="{{ r.playAria }}" style="width: 100%; aspect-ratio: 1 / 1; padding: 0; border: 0; border-radius: 10px; cursor: pointer; background: {{ r.sl }}; display: flex; align-items: center; justify-content: center; margin-bottom: 6px"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ r.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></button>
+<a href="ReleaseDetail.dc.html" style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: {{ r.titleColor }}">{{ r.title }}</a>
+<span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.artist }}</span>
+<span style="font-size: 14px; color: #F5F5F7">{{ r.priceTxt }} <span style="color: #8A8A93">· {{ r.cond }}</span></span>
+</div>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 32px; text-align: center">
+<p style="margin: 0; font-size: 17px; font-weight: 600">No records match these filters</p>
+<button type="button" onClick="{{ clearAll }}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer; background: #232327; color: #FF5B2E; font: 600 15px Inter, system-ui, sans-serif">Clear filters</button>
+</div>
+</sc-if>
+</div>
+
+<sc-if value="{{ hasToast }}" hint-placeholder-val="{{ false }}">
+<div style="position: absolute; left: 16px; right: 16px; bottom: 162px; min-height: 48px; border-radius: 12px; background: #2C2C31; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 6px 0 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.4)">
+<span style="font-size: 14px; color: #F5F5F7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">Passed {{ toastTitle }}</span>
+<button type="button" onClick="{{ undo }}" style="flex: none; height: 44px; padding: 0 10px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 15px Inter, system-ui, sans-serif">Undo</button>
+</div>
+</sc-if>
+
+<div style="position: absolute; left: 8px; right: 8px; bottom: 91px; height: 60px; border-radius: 12px; background: rgba(44,44,48,0.92); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); box-shadow: 0 6px 20px rgba(0,0,0,0.45); overflow: hidden; display: flex; align-items: center; gap: 10px; padding: 0 4px 0 8px">
+<a href="NowPlaying.dc.html" style="flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; color: #F5F5F7">
+<span style="flex: none; width: 44px; height: 44px; border-radius: 6px; background: {{ cur.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ cur.lb }}"></span></span>
+<span style="min-width: 0; display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.track }}</span><span style="font-size: 13px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ cur.artist }} · {{ cur.title }}</span></span>
+</a>
+<button type="button" onClick="{{ togglePlay }}" aria-label="{{ playAria }}" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center">
+<sc-if value="{{ playing }}" hint-placeholder-val="{{ true }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="6" y="4" width="4" height="16" rx="1"></rect><rect x="14" y="4" width="4" height="16" rx="1"></rect></svg></sc-if>
+<sc-if value="{{ paused }}" hint-placeholder-val="{{ false }}"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"></path></svg></sc-if>
+</button>
+<button type="button" onClick="{{ next }}" aria-label="Next release" style="flex: none; width: 44px; height: 44px; border: 0; background: none; cursor: pointer; color: #F5F5F7; display: flex; align-items: center; justify-content: center"><svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5v14l8-7zM12 5v14l8-7z"></path></svg></button>
+<span style="position: absolute; left: 0; bottom: 0; height: 2px; width: {{ prog }}%; background: #FF5B2E"></span>
+</div>
+
+<nav aria-label="Tabs" style="position: absolute; left: 0; right: 0; bottom: 0; height: 83px; box-sizing: border-box; padding-top: 6px; background: rgba(24,24,27,0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid #2A2A2F; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #FF5B2E; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></svg>Home</a>
+<a href="Search.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search</a>
+<a href="Crate.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM5 9l2-4h10l2 4M9 13h6"></path></svg>Crate</a>
+<a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.REC = [
+      {id:1,artist:'Halden Rue',title:'Subsurface EP',label:'Morrow Tone',cat:'MT-014',year:2003,styles:['Dub Techno','Minimal'],fmt:'12" EP',media:'VG+',sleeve:'Generic',price:14,vids:3,isNew:true,heard:false,sl:'#1F3A5F',lb:'#E8E2D0',track:'A1 · Subsurface'},
+      {id:2,artist:'Okoye Lindqvist',title:'Night Ferry',label:'Pale Signal',cat:'PS-07',year:1997,styles:['Deep House'],fmt:'12"',media:'NM',sleeve:'VG+',price:22.5,vids:2,isNew:false,heard:false,sl:'#2D1B3D',lb:'#F2A541',track:'A · Night Ferry'},
+      {id:3,artist:'Ferro & Malin',title:'Carbon Loops',label:'Static Garden',cat:'SG-003',year:1995,styles:['Techno'],fmt:'12" Original',media:'VG',sleeve:'VG',price:9,vids:4,isNew:false,heard:true,sl:'#111111',lb:'#D7263D',track:'A1 · Carbon Loop 1'},
+      {id:4,artist:'Ines Arbeloa',title:'Tidal Grammar',label:'Low Orbit',cat:'LO-LP2',year:2011,styles:['Ambient','Downtempo'],fmt:'2xLP',media:'NM',sleeve:'NM',price:31,vids:5,isNew:false,heard:false,sl:'#6C8EAD',lb:'#F4F1EA',track:'A1 · Littoral'},
+      {id:5,artist:'Kenji Varela',title:'Electro Cab',label:'Wirefront',cat:'WF-021',year:1999,styles:['Electro'],fmt:'12"',media:'VG+',sleeve:'VG',price:12,vids:2,isNew:true,heard:false,sl:'#C3423F',lb:'#FDE74C',track:'A · Electro Cab'},
+      {id:6,artist:'Room 44',title:'Chalk Lines',label:'Morrow Tone',cat:'MT-009',year:2001,styles:['Minimal','Tech House'],fmt:'12"',media:'VG+',sleeve:'Generic',price:8.5,vids:0,isNew:false,heard:false,sl:'#E4E4E4',lb:'#222222',track:''},
+      {id:7,artist:'Dalia Strand',title:'Breaker Unit',label:'Concrete Hymns',cat:'CH-12',year:1994,styles:['Breakbeat'],fmt:'12" White Label',media:'VG',sleeve:'Generic',price:18,vids:1,isNew:false,heard:false,sl:'#F5F5F0',lb:'#D9D9D2',track:'A · Breaker Unit'},
+      {id:8,artist:'The Quiet Engineers',title:'Shelf Life',label:'Pale Signal',cat:'PS-11',year:2005,styles:['Deep House','Minimal'],fmt:'12"',media:'NM',sleeve:'NM',price:16,vids:3,isNew:false,heard:false,sl:'#3E6259',lb:'#F7C59F',track:'A1 · Shelf Life'},
+      {id:9,artist:'Maren Ochs',title:'Dub Atlas Vol. 2',label:'Basalt Dub',cat:'BD-02',year:2008,styles:['Dub Techno'],fmt:'10" Limited',media:'VG+',sleeve:'VG+',price:24,vids:2,isNew:true,heard:false,sl:'#22303C',lb:'#7FB7BE',track:'A · Atlas Drift'},
+      {id:10,artist:'Teo Amadou',title:'Lagos Pulse',label:'Wirefront',cat:'WF-030',year:2016,styles:['Deep House'],fmt:'12"',media:'M',sleeve:'M',price:11,vids:3,isNew:false,heard:false,sl:'#E07A5F',lb:'#3D405B',track:'A1 · Lagos Pulse'},
+      {id:11,artist:'Vessel Theory',title:'Hum Of The Grid',label:'Static Garden',cat:'SG-019',year:2019,styles:['Techno','Industrial'],fmt:'12" Reissue',media:'NM',sleeve:'NM',price:13.5,vids:2,isNew:false,heard:false,sl:'#2B2B2B',lb:'#9A9A9A',track:'A · Hum Of The Grid'},
+      {id:12,artist:'Pia Kohlmann',title:'Glass Garden',label:'Low Orbit',cat:'LO-08',year:2002,styles:['Ambient'],fmt:'LP',media:'VG+',sleeve:'VG',price:19,vids:4,isNew:false,heard:true,sl:'#A8DADC',lb:'#1D3557',track:'A1 · Glasshouse'}
+    ];
+    this.state = { on: { audio: true }, view: 'list', sort: 0, q: '', open: 0, liked: { 2: true, 9: true }, passed: {}, last: null, cur: 9, playing: true, prog: 34, skim: false };
+  }
+  componentDidMount() {
+    this.t = setInterval(() => { if (this.state.playing) this.setState({ prog: (this.state.prog + 1) % 100 }); }, 600);
+  }
+  componentWillUnmount() { clearInterval(this.t); }
+  renderVals() {
+    const s = this.state, on = s.on;
+    const GR = { M: 7, NM: 6, 'VG+': 5, VG: 4, 'G+': 3, G: 2 };
+    const STY = ['Dub Techno', 'Deep House', 'Techno', 'Minimal', 'Electro', 'Ambient'];
+    const styleOn = STY.filter(k => on[k]);
+    const q = s.q.trim().toLowerCase();
+    const set = (k) => () => this.setState({ on: { ...on, [k]: !on[k] }, open: 0 });
+    let rows = this.REC.filter(r => !s.passed[r.id]
+      && (!styleOn.length || r.styles.some(x => styleOn.includes(x)))
+      && (!on.new || r.isNew) && (!on.audio || r.vids > 0)
+      && (!on.vgp || GR[r.media] >= 5) && (!on.u20 || r.price < 20)
+      && (!q || (r.artist + ' ' + r.title + ' ' + r.label + ' ' + r.cat).toLowerCase().includes(q)));
+    const SORTS = ['Date listed', 'Price', 'Condition', 'Year'];
+    const cmp = [null, (a, b) => a.price - b.price, (a, b) => GR[b.media] - GR[a.media], (a, b) => a.year - b.year][s.sort];
+    if (cmp) rows = rows.slice().sort(cmp);
+    const chipDefs = [['new', 'New · 3'], ['Dub Techno', 'Dub Techno'], ['Deep House', 'Deep House'], ['Techno', 'Techno'], ['Minimal', 'Minimal'], ['Electro', 'Electro'], ['Ambient', 'Ambient'], ['vgp', 'VG+ and up'], ['u20', 'Under €20'], ['audio', 'Has audio']];
+    const chips = chipDefs.map(([k, label]) => ({ label, on: !!on[k], toggle: set(k),
+      bg: on[k] ? (k === 'new' ? '#4DA3FF' : '#FF5B2E') : '#232327', fg: on[k] ? (k === 'new' ? '#04121F' : '#160803') : '#F5F5F7' }));
+    const cur = this.REC.find(r => r.id === s.cur) || this.REC[8];
+    const mapped = rows.map(r => {
+      const isCur = r.id === s.cur, liked = !!s.liked[r.id];
+      const tags = r.styles.map(x => ({ label: x, fg: '#A1A1AA' }));
+      if (r.heard) tags.push({ label: 'Heard', fg: '#8A8A93' });
+      if (!r.vids) tags.push({ label: 'No audio', fg: '#FF7A7A' });
+      return { ...r, isCur, liked, tags, dim: r.heard ? 0.6 : 1,
+        titleColor: isCur ? '#FF5B2E' : '#F5F5F7',
+        priceTxt: '€' + r.price.toFixed(2), usd: '≈ $' + (r.price * 1.08).toFixed(2),
+        cond: r.media + ' / ' + (r.sleeve === 'Generic' ? 'Gen' : r.sleeve),
+        meta: r.label + ' · ' + r.cat + ' · ' + r.year + ' · ' + r.fmt,
+        dx: s.open === r.id ? -152 : 0, likeWord: liked ? 'Liked' : 'Like',
+        playAria: 'Play ' + r.title, moreAria: 'Actions for ' + r.title,
+        play: () => { if (r.vids) this.setState({ cur: r.id, playing: true, prog: 0 }); },
+        more: () => this.setState({ open: s.open === r.id ? 0 : r.id }),
+        like: () => this.setState({ liked: { ...s.liked, [r.id]: !liked }, open: 0 }),
+        pass: () => this.setState({ passed: { ...s.passed, [r.id]: true }, last: r, open: 0 }) };
+    });
+    return {
+      rows: mapped, count: mapped.length, chips, q: s.q,
+      onQ: (e) => this.setState({ q: e.target.value }),
+      activeCount: chipDefs.filter(([k]) => on[k]).length,
+      isList: s.view === 'list' && mapped.length > 0, isGrid: s.view === 'grid' && mapped.length > 0, isEmpty: mapped.length === 0,
+      listFg: s.view === 'list' ? '#FF5B2E' : '#8A8A93', gridFg: s.view === 'grid' ? '#FF5B2E' : '#8A8A93',
+      setList: () => this.setState({ view: 'list' }), setGrid: () => this.setState({ view: 'grid', open: 0 }),
+      sortLabel: SORTS[s.sort], cycleSort: () => this.setState({ sort: (s.sort + 1) % SORTS.length }),
+      clearAll: () => this.setState({ on: {}, q: '' }),
+      skim: s.skim, skimBg: s.skim ? '#FF5B2E' : '#232327', skimFg: s.skim ? '#160803' : '#F5F5F7',
+      toggleSkim: () => this.setState({ skim: !s.skim }),
+      hasToast: !!s.last, toastTitle: s.last ? s.last.title : '',
+      undo: () => { const p = { ...s.passed }; if (s.last) delete p[s.last.id]; this.setState({ passed: p, last: null }); },
+      cur, playing: s.playing, paused: !s.playing, prog: s.prog,
+      playAria: s.playing ? 'Pause' : 'Play',
+      togglePlay: () => this.setState({ playing: !s.playing }),
+      next: () => { const pl = mapped.filter(r => r.vids); const i = pl.findIndex(r => r.id === s.cur); const n = pl[(i + 1) % pl.length]; if (n) this.setState({ cur: n.id, prog: 0, playing: true }); }
+    };
+  }
+}
+</script>
+</body>
+</html>

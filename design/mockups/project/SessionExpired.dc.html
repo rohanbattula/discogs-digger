@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Session expired</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#FF5B2E;text-decoration:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; background: #0B0B0D; color: #F5F5F7; font-family: Inter, system-ui, sans-serif">
+<div style="position: absolute; inset: 0; overflow-y: auto; padding: 50px 0 120px; box-sizing: border-box">
+
+<div style="display: flex; align-items: center; justify-content: space-between; height: 44px; padding: 0 8px">
+<a href="Home.dc.html" style="display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px; font-size: 17px; color: #FF5B2E"><svg width="12" height="20" viewBox="0 0 12 20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2 2 10l8 8"></path></svg>Home</a>
+<button type="button" onClick="{{ replay }}" style="height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; color: #8A8A93; font: 500 14px Inter, system-ui, sans-serif">Replay</button>
+</div>
+
+<sc-if value="{{ showBanner }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 4px 16px 4px; padding: 6px 4px 6px 14px; box-sizing: border-box; border-radius: 12px; background: #FFD24D; color: #1F1800">
+<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"></path></svg>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 500">Signed out</span>
+<button type="button" onClick="{{ signIn }}" style="flex: none; height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; color: #1F1800; font: 700 14px Inter, system-ui, sans-serif; text-decoration: underline">Sign in</button>
+</div>
+</sc-if>
+
+<div style="padding: 2px 20px 8px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 700; letter-spacing: -0.5px">lowfreq_records</h1>
+<p style="margin: 4px 0 0; font-size: 14px; color: #A1A1AA">1,284 electronic vinyl · synced 2h ago</p>
+</div>
+
+<sc-for list="{{ rows }}" as="r" hint-placeholder-count="7">
+<div style="position: relative; height: 84px; display: flex; align-items: center; gap: 12px; padding: 0 20px; box-sizing: border-box">
+<span style="flex: none; width: 56px; height: 56px; border-radius: 6px; background: {{ r.sl }}; display: flex; align-items: center; justify-content: center"><span style="width: 62%; height: 62%; border-radius: 50%; background: {{ r.lb }}; display: flex; align-items: center; justify-content: center"><span style="width: 14%; height: 14%; border-radius: 50%; background: #0B0B0D"></span></span></span>
+<span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.t }}</span><span style="font-size: 14px; color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.a }}</span><span style="font-size: 13px; color: #8A8A93; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ r.m }}</span></span>
+<span style="flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 2px"><span style="font-size: 15px; font-weight: 600">{{ r.p }}</span><span style="font-size: 13px; color: #8A8A93">{{ r.c }}</span></span>
+<div style="position: absolute; left: 88px; right: 0; bottom: 0; height: 1px; background: #1E1E22"></div>
+</div>
+</sc-for>
+</div>
+
+<nav aria-label="Tabs" style="position: absolute; left: 0; right: 0; bottom: 0; height: 83px; box-sizing: border-box; padding-top: 6px; background: rgba(24,24,27,0.88); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border-top: 1px solid #2A2A2F; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+<a href="Home.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #FF5B2E; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 11 12 4l9 7v9h-6v-6H9v6H3z"></path></svg>Home</a>
+<a href="Search.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search</a>
+<a href="Crate.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><path d="M3 9h18v11H3zM5 9l2-4h10l2 4M9 13h6"></path></svg>Crate</a>
+<a href="Settings.dc.html" style="display: flex; flex-direction: column; align-items: center; gap: 3px; height: 49px; color: #8A8A93; font-size: 11px; font-weight: 500"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M4.9 4.9 7 7M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"></path></svg>Settings</a>
+</nav>
+
+<sc-if value="{{ showModal }}" hint-placeholder-val="{{ true }}">
+<div style="position: absolute; inset: 0; background: rgba(0,0,0,0.6); display: flex; align-items: center; justify-content: center; padding: 0 36px; box-sizing: border-box">
+<div role="dialog" aria-label="Sign in again" style="width: 100%; box-sizing: border-box; padding: 24px 22px 12px; border-radius: 16px; background: #1C1C1F; border: 1px solid #2A2A2F; box-shadow: 0 16px 48px rgba(0,0,0,0.5); display: flex; flex-direction: column; align-items: center; text-align: center">
+<sc-if value="{{ isIdle }}" hint-placeholder-val="{{ true }}">
+<span style="width: 56px; height: 56px; border-radius: 50%; background: #232327; color: #FF5B2E; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"></path></svg></span>
+<h2 style="margin: 16px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Sign in again</h2>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 21px; color: #A1A1AA">Your Discogs session expired.</p>
+<button type="button" onClick="{{ signIn }}" style="width: 100%; height: 48px; margin-top: 20px; border: 0; border-radius: 12px; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 16px Inter, system-ui, sans-serif">Sign in with Discogs</button>
+<button type="button" onClick="{{ notNow }}" style="width: 100%; height: 48px; margin-top: 4px; border: 0; background: none; cursor: pointer; color: #A1A1AA; font: 500 16px Inter, system-ui, sans-serif">Not now</button>
+</sc-if>
+<sc-if value="{{ isWaiting }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; padding-top: 8px">
+<span style="width: 40px; height: 40px; border-radius: 50%; border: 3px solid #3A3A40; border-top-color: #FF5B2E; animation: spin 0.9s linear infinite"></span>
+<p style="margin: 18px 0 0; font-size: 17px; font-weight: 600">Waiting for discogs.com…</p>
+</div>
+<button type="button" onClick="{{ cancel }}" style="width: 100%; height: 48px; margin-top: 16px; border: 0; background: none; cursor: pointer; color: #A1A1AA; font: 500 16px Inter, system-ui, sans-serif">Cancel</button>
+</sc-if>
+<sc-if value="{{ isWelcome }}" hint-placeholder-val="{{ false }}">
+<div role="status" style="display: flex; flex-direction: column; align-items: center; padding: 8px 0 20px">
+<span style="width: 56px; height: 56px; border-radius: 50%; background: #FF5B2E; color: #160803; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5 9-10"></path></svg></span>
+<p style="margin: 16px 0 0; font-size: 22px; font-weight: 700">Welcome back</p>
+<p style="margin: 6px 0 0; font-size: 14px; color: #A1A1AA">Signed in as rohan.digs</p>
+</div>
+</sc-if>
+</div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  constructor(p) {
+    super(p);
+    this.REC = [
+      { t: 'Subsurface EP', a: 'Halden Rue', m: 'Morrow Tone · MT-014 · 2003', p: '€14.00', c: 'VG+ / Gen', sl: '#1F3A5F', lb: '#E8E2D0' },
+      { t: 'Night Ferry', a: 'Okoye Lindqvist', m: 'Pale Signal · PS-07 · 1997', p: '€22.50', c: 'NM / VG+', sl: '#2D1B3D', lb: '#F2A541' },
+      { t: 'Carbon Loops', a: 'Ferro & Malin', m: 'Static Garden · SG-003 · 1995', p: '€9.00', c: 'VG / VG', sl: '#111111', lb: '#D7263D' },
+      { t: 'Tidal Grammar', a: 'Ines Arbeloa', m: 'Low Orbit · LO-LP2 · 2011', p: '€31.00', c: 'NM / NM', sl: '#6C8EAD', lb: '#F4F1EA' },
+      { t: 'Electro Cab', a: 'Kenji Varela', m: 'Wirefront · WF-021 · 1999', p: '€12.00', c: 'VG+ / VG', sl: '#C3423F', lb: '#FDE74C' },
+      { t: 'Chalk Lines', a: 'Room 44', m: 'Morrow Tone · MT-009 · 2001', p: '€8.50', c: 'VG+ / Gen', sl: '#E4E4E4', lb: '#222222' },
+      { t: 'Breaker Unit', a: 'Dalia Strand', m: 'Concrete Hymns · CH-12 · 1994', p: '€18.00', c: 'VG / Gen', sl: '#F5F5F0', lb: '#D9D9D2' }
+    ];
+    this.state = { phase: 'modal' };
+    this.tm = [];
+  }
+  componentWillUnmount() { this.clear(); }
+  clear() { this.tm.forEach(clearTimeout); this.tm = []; }
+  later(fn, ms) { this.tm.push(setTimeout(fn, ms)); }
+  renderVals() {
+    const ph = this.state.phase;
+    return {
+      rows: this.REC,
+      showModal: ph === 'modal' || ph === 'waiting' || ph === 'welcome',
+      isIdle: ph === 'modal', isWaiting: ph === 'waiting', isWelcome: ph === 'welcome',
+      showBanner: ph === 'banner',
+      signIn: () => {
+        this.clear();
+        this.setState({ phase: 'waiting' });
+        this.later(() => this.setState({ phase: 'welcome' }), 1800);
+        this.later(() => this.setState({ phase: 'closed' }), 2900);
+      },
+      cancel: () => { this.clear(); this.setState({ phase: 'modal' }); },
+      notNow: () => this.setState({ phase: 'banner' }),
+      replay: () => { this.clear(); this.setState({ phase: 'modal' }); }
+    };
+  }
+}
+</script>
+</body>
+</html>
