@@ -5,6 +5,12 @@ export interface Settings {
   skimSeconds: number;
   showPassed: boolean;
   perfOverlay: boolean;
+  /** Start every queue with skim mode on. */
+  skimByDefault: boolean;
+  /** Keep the screen awake while something is playing (FR-5.6). */
+  keepAwake: boolean;
+  /** Where Buy opens a listing: the in-app WebView sheet or the Safari view (DECISIONS: sign-in). */
+  openListingsIn: 'builtin' | 'safari';
 }
 
 export const defaultSettings: Settings = {
@@ -12,6 +18,9 @@ export const defaultSettings: Settings = {
   skimSeconds: 20,
   showPassed: false,
   perfOverlay: false,
+  skimByDefault: false,
+  keepAwake: true,
+  openListingsIn: 'builtin',
 };
 
 export const CURRENCIES = ['USD', 'EUR', 'GBP'] as const;
@@ -35,6 +44,9 @@ export function parseSettings(raw: string | null | undefined): Settings {
     skimSeconds: clampNumber(obj.skimSeconds, 5, 120, d.skimSeconds),
     showPassed: typeof obj.showPassed === 'boolean' ? obj.showPassed : d.showPassed,
     perfOverlay: typeof obj.perfOverlay === 'boolean' ? obj.perfOverlay : d.perfOverlay,
+    skimByDefault: typeof obj.skimByDefault === 'boolean' ? obj.skimByDefault : d.skimByDefault,
+    keepAwake: typeof obj.keepAwake === 'boolean' ? obj.keepAwake : d.keepAwake,
+    openListingsIn: obj.openListingsIn === 'safari' ? 'safari' : d.openListingsIn,
   };
 }
 

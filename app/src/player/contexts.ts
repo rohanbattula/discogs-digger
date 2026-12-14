@@ -114,3 +114,11 @@ export const TriageContext = createContext<TriageHandlers>(noopTriage);
 export const usePlayerState = () => useContext(PlayerStateContext);
 export const usePlayerActions = () => useContext(PlayerActionsContext);
 export const useTriage = () => useContext(TriageContext);
+
+/**
+ * The listing that is playing, for rows that highlight it. Screens should use
+ * this rather than usePlayerState so they re-render only when the track's
+ * listing changes, not on every play/pause/loading flip (NFR-4, NFR-7).
+ * Wave 3 contract: the player worker may back this with its own context.
+ */
+export const useCurrentListingId = (): number | null => usePlayerState().current?.listingId ?? null;
