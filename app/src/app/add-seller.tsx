@@ -1,0 +1,161 @@
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+import { useAuth } from '../auth/AuthContext';
+import { Button } from '../components/Button';
+import { getMarketplaceListing, getUserProfile, SellerProfile } from '../discogs/client';
+import { DiscogsHttpError } from '../discogs/queue';
+import { parseSellerInput } from '../sellers/parseSellerInput';
+import { formatCount } from '../sellers/format';
+import { useSellers } from '../sellers/hooks';
+import { SellerAvatar } from '../sellers/SellerAvatar';
+import { colors, layout, radii, spacing, type } from '../theme/tokens';
+
+type Lookup =
+  | { state: 'empty' }
+  | { state: 'loading' }
+  | { state: 'invalid' }
+  | { state: 'notFound'; username: string }
+  | { state: 'failed' }
+  | { state: 'found'; profile: SellerProfile };
+
+const LOOKUP_DELAY_MS = 400;
+
+/** FR-2.1: a username or Discogs link, a profile preview, then Add. */
+export default function AddSeller() {
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const { client } = useAuth();
+  const { sellers, addSeller } = useSellers();
+  const params = useLocalSearchParams<{ username?: string }>();
+  const [text, setText] = useState(params.username ?? '');
+  const [result, setResult] = useState<{ text: string; lookup: Lookup } | null>(null);
+
+  const raw = text.trim();
+  const parsed = useMemo(() => parseSellerInput(raw), [raw]);
+  const lookup: Lookup = !raw
+    ? { state: 'empty' }
+    : parsed.kind === 'invalid'
+      ? { state: 'invalid' }
+      : result?.text === raw
+        ? result.lookup
+        : { state: 'loading' };
+
+  useEffect(() => {
+    if (!raw || parsed.kind === 'invalid') return;
+    const ac = new AbortController();
+    const done = (l: Lookup) => {
+      if (!ac.signal.aborted) setResult({ text: raw, lookup: l });
+    };
+    const timer = setTimeout(async () => {
+      let username = parsed.kind === 'username' ? parsed.username : '';
+      try {
+        if (parsed.kind === 'listing') {
+          const l = await getMarketplaceListing(client, parsed.id, ac.signal);
+          if (!l.seller) return done({ state: 'notFound', username: String(parsed.id) });
+          username = l.seller;
+        }
+        done({ state: 'found', profile: await getUserProfile(client, username, ac.signal) });
+      } catch (e) {
+        done(e instanceof DiscogsHttpError && e.status === 404 ? { state: 'notFound', username } : { state: 'failed' });
+      }
+    }, LOOKUP_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      ac.abort();
+    };
+  }, [raw, parsed, client]);
+
+  const found = lookup.state === 'found' ? lookup.profile : null;
+  const existing = found ? sellers.find((s) => s.username.toLowerCase() === found.username.toLowerCase()) : undefined;
+
+  const submit = async () => {
+    if (!found) return;
+    if (!existing) await addSeller(found);
+    router.replace({ pathname: '/seller/[username]', params: { username: existing?.username ?? found.username } });
+  };
+
+  const message =
+    lookup.state === 'invalid'
+      ? 'Not a Discogs username or link.'
+      : lookup.state === 'notFound'
+        ? `No Discogs user named ${lookup.username}.`
+        : lookup.state === 'failed'
+          ? "Couldn't look this up. Check your connection."
+          : null;
+
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, spacing.xl), paddingHorizontal: spacing.xl }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Button variant="plain" label="Cancel" onPress={() => router.back()} />
+        <Text accessibilityRole="header" style={[type.rowTitle, { color: colors.text }]}>
+          Add seller
+        </Text>
+        <Button variant="plain" label={existing ? 'Open' : 'Add'} onPress={submit} disabled={!found} />
+      </View>
+
+      <TextInput
+        autoFocus
+        autoCapitalize="none"
+        autoCorrect={false}
+        accessibilityLabel="Username or Discogs link"
+        placeholder="Username or Discogs link"
+        placeholderTextColor={colors.tertiary}
+        value={text}
+        onChangeText={setText}
+        onSubmitEditing={submit}
+        returnKeyType="done"
+        style={[
+          type.body,
+          {
+            marginTop: spacing.xl,
+            minHeight: layout.minTouch,
+            paddingHorizontal: spacing.lg,
+            borderRadius: radii.button,
+            backgroundColor: colors.raised,
+            color: colors.text,
+          },
+        ]}
+      />
+
+      {lookup.state === 'loading' ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginTop: spacing.md }}>
+          <ActivityIndicator color={colors.accent} />
+          <Text style={[type.secondary, { color: colors.secondary }]}>Finding seller…</Text>
+        </View>
+      ) : null}
+      {message ? <Text style={[type.secondary, { color: colors.error, marginTop: spacing.md }]}>{message}</Text> : null}
+
+      {found ? (
+        <View
+          style={{
+            marginTop: spacing.xl,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: spacing.md,
+            padding: spacing.lg,
+            borderRadius: radii.card,
+            backgroundColor: colors.surface,
+          }}
+        >
+          <SellerAvatar username={found.username} url={found.avatarUrl} size={52} />
+          <View style={{ flex: 1 }}>
+            <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
+              {found.username}
+            </Text>
+            <Text style={[type.secondary, { color: colors.secondary }]}>
+              {[
+                found.rating !== null ? `${Math.round(found.rating * 10) / 10}%` : null,
+                found.numForSale !== null ? `${formatCount(found.numForSale)} for sale` : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Text>
+          </View>
+        </View>
+      ) : null}
+    </View>
+  );
+}
