@@ -36,7 +36,7 @@ let client: SupabaseClient | null = null;
 /** NFR-8.4: one shared client for the whole app. */
 export function getSupabase(): SupabaseClient {
   if (!client) {
-    client = createClient(config.supabaseUrl, config.supabaseAnonKey, {
+    client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
   }
