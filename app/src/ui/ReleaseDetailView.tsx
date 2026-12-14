@@ -3,7 +3,10 @@ import { useState } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { colors, layout, radii, spacing, type } from '../theme/tokens';
-import type { Listing, ReleaseDetail } from './release';
+import { formatConverted } from '../fx/rates';
+import { useFx } from '../fx';
+import type { Listing } from '../model/types';
+import { conditionText, type ReleaseDetail } from './release';
 
 const ART = 300;
 const GAP = 12;
@@ -15,6 +18,9 @@ interface Props {
   /** Copies at the user's other sellers (FR-7.2). */
   otherListings?: Listing[];
   onBuyListing?: (listingId: number) => void;
+  /** FR-6.7; the button is hidden while this is absent. */
+  onAddToWantlist?: () => void;
+  wanted?: boolean;
 }
 
 function Chip({ label }: { label: string }) {
@@ -77,7 +83,8 @@ function PlayButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing }: Props) {
+export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onAddToWantlist, wanted }: Props) {
+  const { currency, rates } = useFx();
   const meta = [r.label, r.catno, r.year, r.country].filter(Boolean).join(' · ');
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}>
@@ -161,7 +168,7 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
               <View style={{ flex: 1 }}>
                 <Text style={[type.rowTitle, { color: colors.text }]}>{l.seller}</Text>
                 <Text style={[type.caption, { color: colors.secondary }]}>
-                  {l.price} · {l.condition}
+                  {[formatConverted(l.price, l.currency, currency, rates), conditionText(l)].filter(Boolean).join(' · ')}
                 </Text>
               </View>
               {onBuyListing && (
@@ -177,6 +184,17 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
             </View>
           ))}
         </View>
+      )}
+
+      {onAddToWantlist && (
+        <Pressable
+          accessibilityRole="button"
+          disabled={wanted}
+          onPress={onAddToWantlist}
+          style={{ marginTop: spacing.md, marginHorizontal: spacing.xl, minHeight: layout.minTouch, justifyContent: 'center' }}
+        >
+          <Text style={[type.rowTitle, { color: wanted ? colors.tertiary : colors.accent }]}>{wanted ? 'In your wantlist' : 'Add to wantlist'}</Text>
+        </Pressable>
       )}
 
       <Pressable

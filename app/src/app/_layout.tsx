@@ -1,21 +1,23 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
-import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { ExpiredModal } from '../components/ExpiredModal';
 import { PerfOverlay } from '../perf/PerfOverlay';
-import { PlayerHost, PlayerProvider, type PlayerEvents } from '../player';
+import { FxProvider } from '../fx';
+import { PlayerHost } from '../player';
 import { SellersProvider } from '../sellers/SellersContext';
-import { SettingsProvider, useSettings } from '../settings/SettingsProvider';
+import { SettingsProvider } from '../settings/SettingsProvider';
 import { colors } from '../theme/tokens';
 import { BannerProvider } from '../ui/BannerProvider';
 import { RateLimitBanner } from '../ui/RateLimitBanner';
-import { ToastProvider, useToast } from '../ui/ToastProvider';
+import { ToastProvider } from '../ui/ToastProvider';
+import { PlayerWiring } from '../wiring';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -29,23 +31,15 @@ const SHEET = {
   fullScreenGestureEnabled: true,
 } as const;
 
-/** Gives the player its Settings values and the skip toast (FR-8.12). */
-function PlayerWiring({ children }: { children: ReactNode }) {
-  const { settings } = useSettings();
-  const toast = useToast();
-  const events = useMemo<PlayerEvents>(
-    () => ({ onSkipped: () => toast.show('Skipped: video unavailable') }),
-    [toast],
-  );
-  return (
-    <PlayerProvider
-      events={events}
-      skimStartPercent={settings.skimStartPercent}
-      skimAdvanceSeconds={settings.skimSeconds}
-    >
-      {children}
-    </PlayerProvider>
-  );
+/** Signing out drops what the app cached in memory too (FR-1.4); SellersProvider clears SQLite. */
+function SignOutCleanup() {
+  const { state } = useAuth();
+  const queryClient = useQueryClient();
+  const signedOut = state.status === 'signedOut';
+  useEffect(() => {
+    if (signedOut) queryClient.clear();
+  }, [signedOut, queryClient]);
+  return null;
 }
 
 function Routes() {
@@ -88,18 +82,21 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <SettingsProvider>
-              <BannerProvider>
-                <ToastProvider>
-                  <SellersProvider>
-                    <PlayerWiring>
-                      <StatusBar style="light" />
-                      <Routes />
-                      <RateLimitBanner />
-                      <PerfOverlay />
-                    </PlayerWiring>
-                  </SellersProvider>
-                </ToastProvider>
-              </BannerProvider>
+              <FxProvider>
+                <BannerProvider>
+                  <ToastProvider>
+                    <SellersProvider>
+                      <PlayerWiring>
+                        <SignOutCleanup />
+                        <StatusBar style="light" />
+                        <Routes />
+                        <RateLimitBanner />
+                        <PerfOverlay />
+                      </PlayerWiring>
+                    </SellersProvider>
+                  </ToastProvider>
+                </BannerProvider>
+              </FxProvider>
             </SettingsProvider>
           </AuthProvider>
         </QueryClientProvider>

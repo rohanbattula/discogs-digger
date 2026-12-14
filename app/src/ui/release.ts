@@ -1,5 +1,8 @@
 // Maps Discogs' GET /releases/{id} to what the detail screen shows.
 
+import type { DiscogsClient } from '../discogs/client';
+import type { Listing } from '../model/types';
+
 export interface ReleaseTrack {
   position: string;
   title: string;
@@ -29,14 +32,9 @@ export interface ReleaseDetail {
   discogsUrl: string;
 }
 
-/** Another seller's copy, for "Copies at your sellers" (FR-7.2); wave 2 supplies these. */
-export interface Listing {
-  id: number;
-  seller: string;
-  /** Already formatted, e.g. "€14.00 ≈ $15.12". */
-  price: string;
-  /** e.g. "VG+ / Gen". */
-  condition: string;
+/** "VG+ / VG", "NM", or "" when neither grade is known. */
+export function conditionText(l: Pick<Listing, 'mediaCondition' | 'sleeveCondition'>): string {
+  return [l.mediaCondition, l.sleeveCondition].filter(Boolean).join(' / ');
 }
 
 interface RawRelease {
@@ -111,5 +109,18 @@ export function parseRelease(raw: RawRelease, id: number): ReleaseDetail {
     tracklist: tracks.map((t, i) => ({ ...t, videoId: byTrack[i] })),
     otherVideos: unmatched,
     discogsUrl: `https://www.discogs.com/release/${id}`,
+  };
+}
+
+/**
+ * The one TanStack Query definition of a release (FR-7.1: fetched once, then
+ * cached in memory). The route and any prefetch on press (NFR-8.2) share it,
+ * so the key is always ['release', releaseId] with a number.
+ */
+export function releaseQuery(client: DiscogsClient, releaseId: number) {
+  return {
+    queryKey: ['release', releaseId] as const,
+    staleTime: Infinity,
+    queryFn: async () => parseRelease(await client.getJson<RawRelease>(`/releases/${releaseId}`), releaseId),
   };
 }
