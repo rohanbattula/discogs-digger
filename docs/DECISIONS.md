@@ -10,9 +10,9 @@ Mockups: https://claude.ai/artifact/2dwvvo52SZkX9uTuDwPWx8 (design canvas, one a
 | YouTube player | Now Playing shows artwork; tapping it flips to the live video | The iframe stays mounted (NFR-9) and is hidden while collapsed. |
 | Like vs Crate | Like == Add to Crate (one heart) | Now Playing actions: Like, Pass, Buy. The separate "Add to Crate" button in FR-5.5 goes away. |
 | Pass | Hides the release at every seller | Passed release IDs are stored, not listing IDs. A "Show passed" toggle lives in filters and settings. |
-| Search tab | Synced stock + the whole Electronic vinyl catalog | Needs server-side text search on `releases` (artist/title/label/catno): adds a trigram/FTS index and DB size. The catalog side offers Add to wantlist. |
+| Search tab | Synced stock across tracked sellers | Changed 2026-12-14 from "synced stock + the whole catalog": catalog search needed a 180 MB trigram index plus the title and artist columns, which kept the database off Supabase's free plan. Search runs on the phone. Add to wantlist lives on release detail. |
 | Discogs web sign-in | Support both | Default: WebView sheet with a custom toolbar (FR-6.5). Fallback: "Sign-in not working? Open in Safari view" (SFSafariViewController, where Google sign-in works but the toolbar is fixed). |
-| Supabase plan | Measure first | Milestone 0 reports the real table plus index size before a plan is chosen. Rough guess: 2M+ rows, 1–2 GB, so above the free 500 MB. |
+| Supabase plan | Free | Measured 2026-12-14: 1,427,529 releases, 704 MB with catalog search, so over the free 500 MB. Dropping search and its columns brings it under; the monthly load updates rows in place, because building a second copy would push the database past 500 MB and make it read-only. Real size after the change is still to be measured. |
 | v1 extras | Skim mode, "New since last visit", Heard/seen markers | Skim: start at N% and auto-advance after N seconds (defaults 30%, 20s). New: compare listing IDs with the previous sync. Heard: a local played set, shown dimmed. |
 | Not in v1 | Grouping copies of one release at a seller | |
 | Exchange rates | One daily feed; approximate is fine | Fetch once a day, cache it, and show converted prices with "≈". |
