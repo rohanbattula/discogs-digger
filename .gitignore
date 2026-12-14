@@ -30,3 +30,6 @@ supabase/.branches/
 
 # Discogs dumps and samples too big for git
 *.xml.gz
+
+# Agent worktrees
+.claude/worktrees/
