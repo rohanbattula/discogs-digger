@@ -1,0 +1,37 @@
+name: Discogs dump
+
+on:
+  schedule:
+    - cron: "0 6 3 * *"
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Skip the 20% row-count check"
+        type: boolean
+        default: false
+
+jobs:
+  load:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install pipeline
+        run: pip install -e pipeline
+      - name: Load the latest releases dump
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          FORCE: ${{ inputs.force }}
+        run: |
+          if [ "$FORCE" = "true" ]; then
+            python -u -m digger_pipeline run --force
+          else
+            python -u -m digger_pipeline run
+          fi
+      - name: Report sizes
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: python -m digger_pipeline size

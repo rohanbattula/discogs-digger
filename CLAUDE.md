@@ -6,8 +6,8 @@ requirements interview are in `docs/DECISIONS.md`; where they differ from the sp
 
 ## Layout (monorepo, NFR-6)
 - `app/`: Expo React Native app (TypeScript strict; checks: `cd app && npm run typecheck && npm run lint && npm test`).
-- `pipeline/`: monthly Discogs data dump to Supabase loader. Not started.
-- `supabase/`: migrations and the `get_releases` function. Not started.
+- `pipeline/`: monthly Discogs data dump to Supabase loader (Python 3.11; tests: `cd pipeline && python -m pytest`).
+- `supabase/`: migrations, `get_releases` and `search_catalog`; see `supabase/README.md`.
 - `design/mockups/`: source of the mockup canvas (https://claude.ai/artifact/2dwvvo52SZkX9uTuDwPWx8).
 - `docs/`: spec and decisions.
 - `plan/`: local notes only (gitignored).

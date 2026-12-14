@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "digger-pipeline"
+version = "0.1.0"
+description = "Monthly Discogs dump loader for Digger"
+requires-python = ">=3.11"
+dependencies = ["lxml>=5.0", "psycopg[binary]>=3.1"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "pgserver>=0.1.4", "pyyaml"]
+
+[tool.setuptools]
+packages = ["digger_pipeline"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
