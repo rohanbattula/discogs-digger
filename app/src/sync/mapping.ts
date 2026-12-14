@@ -31,10 +31,19 @@ export function parseSleeveGrade(name: unknown): SleeveGrade | null {
   return parseGrade(name) ?? SLEEVE_EXTRAS[name.trim().toLowerCase()] ?? null;
 }
 
-/** FR-3.2: the inventory's format string, e.g. 'Vinyl, 12", 33 ⅓ RPM', names Vinyl. */
+// A vinyl size or type, optionally with a quantity: 12", 2x12", 7", LP, 2xLP, Vinyl, Lathe Cut.
+const VINYL_TOKEN = /^(\d+\s*x\s*)?(\d{1,2}"|lp|vinyl|lathe cut|flexi-disc)$/i;
+
+/**
+ * FR-3.2: coarse first filter on the inventory's abbreviated format string, e.g. '12", EP, RE',
+ * '2xLP, Album' or 'LP, Album + CD, Album' (items in a set are joined with "+"). It never names
+ * "Vinyl"; the size or LP token does. Supabase (Electronic + Vinyl) makes the final call.
+ */
 export function isVinylFormat(format: string | null | undefined): boolean {
   if (!format) return false;
-  return format.split(',').some((part) => part.trim().toLowerCase() === 'vinyl');
+  return format
+    .split('+')
+    .some((item) => item.split(',').some((token) => VINYL_TOKEN.test(token.trim())));
 }
 
 export function listingStatusFromDiscogs(status: unknown): ListingStatus {
