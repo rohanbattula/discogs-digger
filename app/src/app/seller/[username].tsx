@@ -22,14 +22,13 @@ import { FilterSheet, ToolbarButton } from '../../listings/FilterSheet';
 import { heardReleaseIdsFor } from '../../listings/format';
 import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
 import type { Listing } from '../../model/types';
-import { perf } from '../../perf/perf';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { listingsToQueue, usePlayerActions, usePlayerState } from '../../player';
 import { useCrate, useDigs, useHeard, usePassed, useSeller, useSellerListings, useSync, useVisit } from '../../sellers/hooks';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { EmptyState, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
-import { parseRelease } from '../../ui/release';
+import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
 
@@ -119,15 +118,7 @@ export default function SellerScreen() {
   );
   const onPressIn = useCallback(
     (l: Listing) => {
-      void queryClient.prefetchQuery({
-        queryKey: ['release', l.releaseId],
-        staleTime: Infinity,
-        queryFn: async () =>
-          parseRelease(
-            await perf.time(`GET /releases/${l.releaseId}`, 'fetch', () => client.getJson(`/releases/${l.releaseId}`)),
-            l.releaseId,
-          ),
-      });
+      void queryClient.prefetchQuery(releaseQuery(client, l.releaseId));
     },
     [queryClient, client],
   );
