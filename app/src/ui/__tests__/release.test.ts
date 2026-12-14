@@ -1,4 +1,5 @@
-import { matchVideos, parseRelease, youTubeId } from '../release';
+import type { DiscogsClient } from '../../discogs/client';
+import { matchVideos, parseRelease, youTubeId, conditionText, releaseQuery } from '../release';
 
 describe('youTubeId', () => {
   it('reads watch, short and embed links', () => {
@@ -62,5 +63,20 @@ describe('parseRelease', () => {
   });
   it('copes with an empty response', () => {
     expect(parseRelease({}, 1).tracklist).toEqual([]);
+  });
+});
+
+describe('conditionText and releaseQuery', () => {
+  it('joins the grades it has', () => {
+    expect(conditionText({ mediaCondition: 'VG+', sleeveCondition: 'VG' })).toBe('VG+ / VG');
+    expect(conditionText({ mediaCondition: 'NM', sleeveCondition: null })).toBe('NM');
+  });
+  it('keys the query by numeric release id so prefetching shares it', async () => {
+    const getJson = jest.fn(async () => ({ title: 'T', artists: [{ name: 'A' }] }));
+    const client = { request: jest.fn(), getJson } as unknown as DiscogsClient;
+    const q = releaseQuery(client, 42);
+    expect(q.queryKey).toEqual(['release', 42]);
+    expect((await q.queryFn()).title).toBe('T');
+    expect(getJson).toHaveBeenCalledWith('/releases/42');
   });
 });

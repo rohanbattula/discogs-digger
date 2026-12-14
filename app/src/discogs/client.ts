@@ -148,3 +148,8 @@ export async function getMarketplaceListing(
     throw e;
   }
 }
+
+/** PUT /users/{username}/wants/{release_id} (FR-6.7). Adding twice is harmless. */
+export async function addToWantlist(client: DiscogsClient, username: string, releaseId: number): Promise<void> {
+  await client.request(`/users/${encodeURIComponent(username)}/wants/${releaseId}`, { method: 'PUT' });
+}
