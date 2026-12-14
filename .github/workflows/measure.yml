@@ -1,8 +1,9 @@
 name: Measure dump size
 
 # Loads the latest releases dump into a throwaway Postgres on the runner and
-# reports table and index sizes, to choose a Supabase plan before any project
-# exists. Run it from the Actions tab.
+# twice in a row and reports table and index sizes after each load, to check
+# the data fits Supabase's free plan and that a reload does not grow it. Run
+# it from the Actions tab.
 on:
   workflow_dispatch:
 
@@ -36,11 +37,22 @@ jobs:
           for f in supabase/migrations/*.sql; do
             psql -h localhost -U postgres -v ON_ERROR_STOP=1 -f "$f"
           done
-      - name: Load the latest releases dump
+      - name: Load the latest releases dump (first load)
         run: python -u -m digger_pipeline run
-      - name: Report sizes
+      - name: Report sizes after the first load
         run: |
           {
+            echo '### After the first load'
+            echo '```'
+            python -m digger_pipeline size
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Load the same dump again (reload)
+        run: python -u -m digger_pipeline run
+      - name: Report sizes after the reload
+        run: |
+          {
+            echo '### After the reload'
             echo '```'
             python -m digger_pipeline size
             echo '```'

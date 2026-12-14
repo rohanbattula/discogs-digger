@@ -23,7 +23,7 @@ _YOUTUBE_URL = re.compile(
 )
 
 COLUMNS = (
-    "id", "title", "artists", "year", "country", "labels", "styles",
+    "id", "year", "country", "labels", "styles",
     "format_descriptions", "video_ids", "video_titles", "master_id",
 )
 
@@ -31,8 +31,6 @@ COLUMNS = (
 @dataclass
 class Release:
     id: int
-    title: str
-    artists: str
     year: Optional[int]
     country: Optional[str]
     labels: list  # [{"name", "catno"}]
@@ -90,26 +88,6 @@ def youtube_id(url: str) -> Optional[str]:
     return match.group(1) if match else None
 
 
-def artist_display(artists_el) -> str:
-    """Names (disambiguation removed) joined with each artist's `join` text."""
-    if artists_el is None:
-        return ""
-    parts = []
-    entries = artists_el.findall("artist")
-    for i, artist in enumerate(entries):
-        name = strip_disambiguation(artist.findtext("name") or "")
-        if not name:
-            continue
-        parts.append(name)
-        if i < len(entries) - 1:
-            join = (artist.findtext("join") or "").strip()
-            if join in ("", ","):
-                parts.append(", ")
-            else:
-                parts.append(f" {join} ")
-    return "".join(parts).strip()
-
-
 def is_electronic_vinyl(release_el) -> bool:
     """Cheap check done first: genres contain Electronic and a format is Vinyl."""
     genres = release_el.find("genres")
@@ -156,8 +134,6 @@ def extract(release_el, styles: StyleMap) -> Release:
     master = (release_el.findtext("master_id") or "").strip()
     return Release(
         id=int(release_el.get("id")),
-        title=(release_el.findtext("title") or "").strip(),
-        artists=artist_display(release_el.find("artists")),
         year=parse_year(release_el.findtext("released")),
         country=(release_el.findtext("country") or "").strip() or None,
         labels=labels,

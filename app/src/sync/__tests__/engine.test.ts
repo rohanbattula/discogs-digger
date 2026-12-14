@@ -11,7 +11,7 @@ const NOW = Date.parse('2026-12-10T12:00:00Z');
 const MAX_ID = 1000;
 
 const row = (id: number): ReleaseRow => ({
-  id, title: 't', artists: 'a', year: 2000, country: 'DE', labels: [], styles: [1],
+  id, year: 2000, country: 'DE', labels: [], styles: [1],
   format_descriptions: ['12"'], video_ids: ['v' + id], video_titles: ['x'], master_id: null,
 });
 

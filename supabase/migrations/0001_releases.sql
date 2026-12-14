@@ -25,8 +25,6 @@ create table public.styles (
 
 create table public.releases (
   id                  bigint primary key,
-  title               text not null,
-  artists             text not null,
   year                smallint,
   country             text,
   -- [{"name": ..., "catno": ...}], first three labels
@@ -60,19 +58,17 @@ revoke all on public.styles, public.releases, public.dump_meta from anon, authen
 grant select on public.styles, public.dump_meta to anon, authenticated;
 grant all on public.styles, public.releases, public.dump_meta to service_role;
 
--- String body (not "begin atomic"): a begin-atomic body binds the table by
--- OID and would break the pipeline's rename swap. The result is declared
--- as a column list rather than "setof releases" for the same reason: a
--- composite return type would stop the old table being dropped after a swap.
+-- The result is declared as a column list rather than "setof releases" so the
+-- function does not depend on the table's row type.
 create function public.get_releases(ids bigint[])
 returns table (
-  id bigint, title text, artists text, year smallint, country text,
+  id bigint, year smallint, country text,
   labels jsonb, styles smallint[], format_descriptions text[],
   video_ids text[], video_titles text[], master_id bigint
 )
 language sql stable security definer set search_path = public
 as $$
-  select r.id, r.title, r.artists, r.year, r.country, r.labels, r.styles,
+  select r.id, r.year, r.country, r.labels, r.styles,
          r.format_descriptions, r.video_ids, r.video_titles, r.master_id
   from public.releases r
   where r.id = any(ids[1:500])

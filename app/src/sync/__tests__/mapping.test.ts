@@ -92,7 +92,7 @@ describe('release mappers', () => {
   it('maps a Supabase row, naming styles and pairing videos', () => {
     const info = releaseFromRow(
       {
-        id: 1, title: 't', artists: 'a', year: 1999, country: 'UK',
+        id: 1, year: 1999, country: 'UK',
         labels: [{ name: 'L', catno: 'C' }], styles: [1, 99], format_descriptions: ['12"'],
         video_ids: ['a', 'b'], video_titles: ['one'], master_id: 5,
       },

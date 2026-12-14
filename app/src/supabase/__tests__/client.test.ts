@@ -2,8 +2,6 @@ import { createReleaseLookup, ReleaseRow, RpcFn } from '../client';
 
 const row = (id: number): ReleaseRow => ({
   id,
-  title: `t${id}`,
-  artists: 'a',
   year: 2000,
   country: 'DE',
   labels: [{ name: 'L', catno: 'C1' }],
@@ -28,7 +26,7 @@ describe('createReleaseLookup', () => {
     const map = await createReleaseLookup({ rpc })(range(1200));
     expect(sizes.sort((a, b) => b - a)).toEqual([500, 500, 200]);
     expect(map.size).toBe(1200);
-    expect(map.get(777)?.title).toBe('t777');
+    expect(map.get(777)?.id).toBe(777);
   });
 
   it('dedupes ids and skips the call for an empty list', async () => {
