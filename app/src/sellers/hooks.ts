@@ -280,3 +280,16 @@ export function useVisit(username: string): { lastVisit: string | null; ready: b
   }, [store, username]);
   return state;
 }
+
+export type EnsurePriority = 'visible' | 'play';
+
+/**
+ * NFR-12: fills in release details (styles, label, videos) from Discogs for
+ * listings that have none, for example while the catalog lookup is
+ * unavailable. Screens call it with the listings they show ('visible') or are
+ * about to play ('play'); the promise settles when those lookups finish.
+ * Wave 3 contract: the sync worker implements it; until then it does nothing.
+ */
+export function useEnsureReleases(): (listingIds: number[], priority?: EnsurePriority) => Promise<void> {
+  return useCallback(async () => {}, []);
+}

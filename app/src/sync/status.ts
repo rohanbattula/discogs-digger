@@ -17,3 +17,18 @@ export async function checkListingStatus(
   if (status !== 'unknown') await store.setListingStatus([listingId], status);
   return status;
 }
+
+/**
+ * The gated form of the lazy check: only asks Discogs when the listing's
+ * seller has listings that went missing since the last full pass (DECISIONS,
+ * step 3); otherwise returns null without a request.
+ * Wave 3 contract: the sync worker adds the gating; until then it always checks.
+ */
+export async function checkIfGone(
+  store: Store,
+  client: DiscogsClient,
+  listingId: number,
+  signal?: AbortSignal,
+): Promise<ListingStatus | null> {
+  return checkListingStatus(store, client, listingId, signal);
+}
