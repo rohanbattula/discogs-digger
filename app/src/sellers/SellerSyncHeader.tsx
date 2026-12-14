@@ -78,12 +78,6 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
         </View>
       ) : null}
 
-      {seller.limitedFiltering && !running ? (
-        <Text style={[type.secondary, { color: colors.warning }]}>Limited filtering. Some non-electronic records may show.</Text>
-      ) : null}
-      {seller.capped && !running ? (
-        <Text style={[type.secondary, { color: colors.warning }]}>Showing the 10,000 newest listings.</Text>
-      ) : null}
       {progress.state === 'error' ? (
         <Text style={[type.secondary, { color: colors.error }]}>{progress.error ?? "Couldn't reach Discogs."}</Text>
       ) : null}
