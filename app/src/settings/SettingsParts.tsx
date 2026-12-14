@@ -1,0 +1,116 @@
+import { PropsWithChildren, ReactNode } from 'react';
+import { Pressable, Text, View } from 'react-native';
+
+import { colors, layout, radii, spacing, type } from '../theme/tokens';
+
+export function Section({ title, children }: PropsWithChildren<{ title: string }>) {
+  return (
+    <View style={{ marginTop: spacing.xxl }}>
+      <Text accessibilityRole="header" style={[type.caption, { color: colors.tertiary, marginBottom: spacing.sm, textTransform: 'uppercase' }]}>
+        {title}
+      </Text>
+      <View style={{ borderRadius: radii.card, backgroundColor: colors.surface, overflow: 'hidden' }}>{children}</View>
+    </View>
+  );
+}
+
+export function Row({ label, children, last }: { label: string; children?: ReactNode; last?: boolean }) {
+  return (
+    <View
+      style={{
+        minHeight: 52,
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        paddingHorizontal: spacing.lg,
+        gap: spacing.md,
+        borderBottomWidth: last ? 0 : 1,
+        borderBottomColor: colors.hairline,
+      }}
+    >
+      <Text style={[type.body, { color: colors.text, flexShrink: 1 }]}>{label}</Text>
+      {children}
+    </View>
+  );
+}
+
+function StepButton({ label, accessibilityLabel, onPress, disabled }: { label: string; accessibilityLabel: string; onPress: () => void; disabled: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
+      disabled={disabled}
+      onPress={onPress}
+      style={{
+        width: layout.minTouch,
+        height: layout.minTouch,
+        alignItems: 'center',
+        justifyContent: 'center',
+        opacity: disabled ? 0.35 : 1,
+      }}
+    >
+      <Text style={[type.section, { color: colors.accent }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
+export function Stepper({
+  label,
+  value,
+  unit,
+  min,
+  max,
+  step,
+  onChange,
+  last,
+}: {
+  label: string;
+  value: number;
+  unit: string;
+  min: number;
+  max: number;
+  step: number;
+  onChange: (v: number) => void;
+  last?: boolean;
+}) {
+  return (
+    <Row label={label} last={last}>
+      <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value, text: `${value}${unit}` }} style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <StepButton label="−" accessibilityLabel={`Decrease ${label}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
+        <Text style={[type.body, { color: colors.text, minWidth: 56, textAlign: 'center' }]}>
+          {value}
+          {unit}
+        </Text>
+        <StepButton label="+" accessibilityLabel={`Increase ${label}`} disabled={value >= max} onPress={() => onChange(Math.min(max, value + step))} />
+      </View>
+    </Row>
+  );
+}
+
+export function Segmented<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: colors.raised, borderRadius: radii.button, padding: 2 }}>
+      {options.map((o) => {
+        const on = o === value;
+        return (
+          <Pressable
+            key={o}
+            accessibilityRole="button"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(o)}
+            style={{
+              minWidth: 56,
+              minHeight: layout.minTouch - 4,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radii.button - 2,
+              backgroundColor: on ? '#3A3A40' : 'transparent',
+            }}
+          >
+            <Text style={[type.secondary, { color: on ? colors.text : colors.secondary, fontWeight: '600' }]}>{o}</Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
