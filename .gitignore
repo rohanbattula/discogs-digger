@@ -1,0 +1,32 @@
+# macOS
+.DS_Store
+
+# Local planning notes, never committed
+plan/
+
+# Env and secrets (NFR-20)
+.env
+.env.*
+!.env.example
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+# Expo prebuild output (continuous native generation)
+app/ios/
+app/android/
+
+# Python (pipeline)
+__pycache__/
+*.pyc
+.venv/
+
+# Supabase local state
+supabase/.temp/
+supabase/.branches/
+
+# Discogs dumps and samples too big for git
+*.xml.gz
