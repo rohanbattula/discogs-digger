@@ -30,3 +30,5 @@ supabase/.branches/
 
 # Discogs dumps and samples too big for git
 *.xml.gz
+*.egg-info/
+.pytest_cache/

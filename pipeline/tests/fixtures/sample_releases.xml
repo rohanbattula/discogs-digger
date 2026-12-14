@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<releases>
+<release id="101" status="Accepted">
+  <images><image type="primary" uri="" height="600" width="600"/></images>
+  <artists>
+    <artist><id>1</id><name>Alpha (2)</name><anv/><join>&amp;</join><role/><tracks/></artist>
+    <artist><id>2</id><name>Beta</name><anv/><join/><role/><tracks/></artist>
+  </artists>
+  <title>Two Hands</title>
+  <labels>
+    <label name="First Label" catno="FL-1" id="10"/>
+    <label name="Second Label (3)" catno="SL-2" id="11"/>
+    <label name="Third Label" catno="TL-3" id="12"/>
+    <label name="Fourth Label" catno="FOURTH-4" id="13"/>
+  </labels>
+  <extraartists/>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>12"</description><description>EP</description><description>33 ⅓ RPM</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Techno</style><style>Deep House</style></styles>
+  <country>UK</country>
+  <released>1999-03-00</released>
+  <notes>ignored</notes>
+  <data_quality>Correct</data_quality>
+  <master_id is_main_release="true">5001</master_id>
+  <tracklist><track><position>A1</position><title>One</title><duration>5:00</duration></track></tracklist>
+  <videos>
+    <video src="http://www.youtube.com/watch?v=dQw4w9WgXcQ" duration="212" embed="true"><title>Two Hands A1</title><description/></video>
+  </videos>
+</release>
+<release id="102" status="Accepted">
+  <artists><artist><id>3</id><name>Disc Only</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Compact Disc</title>
+  <labels><label name="CD Label" catno="CD-1" id="14"/></labels>
+  <formats><format name="CD" qty="1" text=""><descriptions><description>Album</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Techno</style></styles>
+  <country>US</country>
+  <released>2001</released>
+</release>
+<release id="103" status="Accepted">
+  <artists><artist><id>4</id><name>Rock Band</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Guitars</title>
+  <labels><label name="Rock Label" catno="RL-1" id="15"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>LP</description></descriptions></format></formats>
+  <genres><genre>Rock</genre></genres>
+  <styles><style>Indie Rock</style></styles>
+  <country>US</country>
+  <released>1985</released>
+</release>
+<release id="104" status="Accepted">
+  <artists><artist><id>5</id><name>Gamma</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>CD Then Vinyl</title>
+  <labels><label name="Mixed Label" catno="MX-1" id="16"/></labels>
+  <formats>
+    <format name="CD" qty="1" text=""><descriptions><description>Album</description><description>Reissue</description></descriptions></format>
+    <format name="Vinyl" qty="2" text="Red"><descriptions><description>LP</description><description>Reissue</description></descriptions></format>
+  </formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Ambient</style></styles>
+  <country>Germany</country>
+  <released>1999</released>
+  <master_id is_main_release="false">5004</master_id>
+</release>
+<release id="105" status="Accepted">
+  <artists>
+    <artist><id>6</id><name>Delta</name><anv/><join>Feat.</join><role/><tracks/></artist>
+    <artist><id>7</id><name>Epsilon (10)</name><anv/><join>,</join><role/><tracks/></artist>
+    <artist><id>8</id><name>Zeta</name><anv/><join/><role/><tracks/></artist>
+  </artists>
+  <title>No Year Given</title>
+  <labels><label name="Plain Label" catno="none" id="17"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>12"</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>House</style><style>Techno</style></styles>
+  <country>France</country>
+  <released></released>
+  <master_id is_main_release="true">5005</master_id>
+</release>
+<release id="106" status="Accepted">
+  <artists><artist><id>9</id><name>Ünïcødé Ångström</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Ünïcødé — 日本語 ♫</title>
+  <labels><label name="Café Records" catno="CAFÉ-1" id="18"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>7"</description><description>45 RPM</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Electro</style></styles>
+  <country>Japan</country>
+  <released>0000</released>
+</release>
+<release id="107" status="Accepted">
+  <artists><artist><id>10</id><name>Video Maker</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Many Links</title>
+  <labels><label name="Tube Label" catno="TUBE-1" id="19"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>12"</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Techno</style></styles>
+  <country>US</country>
+  <released>2010-11-05</released>
+  <master_id is_main_release="true">5007</master_id>
+  <videos>
+    <video src="https://www.youtube.com/watch?v=AAAAAAAAAAA" duration="1" embed="true"><title>Watch</title><description/></video>
+    <video src="https://youtu.be/BBBBBBBBBBB" duration="1" embed="true"><title>Short</title><description/></video>
+    <video src="https://www.youtube.com/embed/CCCCCCCCCCC" duration="1" embed="true"><title>Embed</title><description/></video>
+    <video src="http://www.youtube.com/v/DDDDDDDDDDD?version=3" duration="1" embed="true"><title>Old style</title><description/></video>
+    <video src="https://vimeo.com/12345678" duration="1" embed="true"><title>Vimeo</title><description/></video>
+    <video src="https://www.youtube.com/watch?v=AAAAAAAAAAA" duration="1" embed="true"><title>Duplicate</title><description/></video>
+    <video src="https://www.youtube.com/watch?v=tooShort" duration="1" embed="true"><title>Bad id</title><description/></video>
+    <video src="https://www.youtube.com/watch?feature=share&amp;v=EEEEEEEEEEE" duration="1" embed="true"><title>Extra param</title><description/></video>
+  </videos>
+</release>
+<release id="108" status="Accepted">
+  <artists><artist><id>11</id><name>Various</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Genre Order</title>
+  <labels><label name="Comp Label" catno="COMP-1" id="20"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>Compilation</description></descriptions></format></formats>
+  <genres><genre>Rock</genre><genre>Electronic</genre></genres>
+  <styles><style>Synth-pop</style></styles>
+  <country>Italy</country>
+  <released>1988-06</released>
+  <master_id is_main_release="true">5008</master_id>
+</release>
+<release id="109" status="Accepted">
+  <artists><artist><id>12</id><name>Eta</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Quiet Sleeve</title>
+  <labels><label name="Quiet (4)" catno="Q 9" id="21"/></labels>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>12"</description><description>Limited Edition</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Ambient</style><style>Drone</style></styles>
+  <country>US</country>
+  <released>2020-01-01</released>
+</release>
+<release id="110" status="Accepted">
+  <artists><artist><id>13</id><name>Tape Head</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Cassette Only</title>
+  <labels><label name="Tape Label" catno="TP-1" id="22"/></labels>
+  <formats><format name="Cassette" qty="1" text=""><descriptions><description>Album</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Noise</style></styles>
+  <country>US</country>
+  <released>1995</released>
+</release>
+<release id="111" status="Accepted">
+  <artists><artist><id>14</id><name>Minimal</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Bare Bones</title>
+  <formats><format name="Vinyl" qty="1" text=""/></formats>
+  <genres><genre>Electronic</genre></genres>
+</release>
+<release id="112" status="Accepted">
+  <artists><artist><id>15</id><name>Rapper</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Bars</title>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>LP</description></descriptions></format></formats>
+  <genres><genre>Hip Hop</genre></genres>
+  <styles><style>Boom Bap</style></styles>
+  <country>US</country>
+  <released>1994</released>
+</release>
+</releases>
