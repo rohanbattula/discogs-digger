@@ -41,8 +41,18 @@ than 20% from the previous dump; `--force` overrides. In GitHub Actions the
 the repository secret `SUPABASE_DB_URL`. Use a direct (non-pooled) connection.
 
 ## Which Supabase plan
-Not decided yet. DECISIONS.md says to measure first: after the first full load,
-run `python -m digger_pipeline size` and compare the `releases` total (table plus
-indexes, with the trigram index listed on its own) against the plan's database
-limit. If it is over, the search index and the `title`/`artists` columns are the
-first things to cut. Record the numbers and the chosen plan here.
+Measured on the 2026-12-01 dump with the `Measure dump size` workflow (run 49386613542, about
+20 minutes on a GitHub runner):
+
+| | Size |
+|---|---|
+| Rows in `releases` (Electronic vinyl) | 1,427,529 |
+| `releases` table data | 485 MB |
+| Trigram search index | 180 MB |
+| Primary key index | 31 MB |
+| Whole database | 704 MB |
+
+That is over the free plan's 500 MB. A load also builds `releases_staging` next to the live
+table before the swap, so usage peaks near twice the table size (about 1.4 GB) during each
+monthly load. Dropping catalog search (the trigram index, and the `title`/`artists` columns
+only it needs) would bring the steady size under 500 MB but not the peak. Plan not chosen yet.
