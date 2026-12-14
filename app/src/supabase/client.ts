@@ -4,8 +4,6 @@ import { config } from '../config';
 
 export interface ReleaseRow {
   id: number;
-  title: string;
-  artists: string | null;
   year: number | null;
   country: string | null;
   labels: { name: string; catno: string }[];
