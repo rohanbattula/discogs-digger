@@ -20,6 +20,20 @@ Mockups: https://claude.ai/artifact/2dwvvo52SZkX9uTuDwPWx8 (design canvas, one a
 | Big sellers | Sellers can hold up to 50k electronic records; support for them is P1 | v1 keeps the specced on-phone sync (FR-3). Faster sync for big sellers comes later. |
 | UI copy | Only information the user needs | No taglines, reassurance or explanations of how the app works inside the UI. Empty states and errors say what happened, plus an action. |
 
+## Seller refresh (M2)
+Listings are cached in SQLite on the phone (FR-3.6), so a seller always opens from the cache. Only the first sync
+reads the whole inventory. When the cache is over 24h old, opening the seller refreshes it like this:
+1. **New listings:** fetch the inventory sorted newest first (`sort=listed&sort_order=desc`) and stop at the first
+   listing already stored. That's usually 1–2 requests.
+2. **Gone listings:** page 1's `pagination.items` is the seller's total, so gone = stored + new − total. If it's 0,
+   the refresh is done.
+3. **Lazy status checks:** when some listings are gone, check one with `GET /marketplace/listings/{id}` only when it
+   matters: opening the Crate (FR-6.3), before Buy, and when the record comes up in the queue. Mark it sold or removed
+   there.
+4. **Full pass:** only when gone listings pass 5% of the stock, or on "Full refresh". This also picks up price edits on
+   older listings. Until then, Buy shows the live price on the listing page.
+5. Release details from `get_releases` stay cached until the next dump date, so a refresh only looks up new release IDs.
+
 ## Risks to check early
 - **Inventory paging cap.** Discogs forum threads report that paging past 100 pages (10,000 items) is refused for inventories other than your own: "Pagination above 100 disabled for inventories besides your own". Staff later said a fix lifted it, but the threads are undated. Test this in M2 against a seller with more than 10k listings before building on it. If the cap holds, options for P1 are fetching several sort orders (listed, price, artist, label, catno, each ascending and descending) to cover more of the stock, or a server-side sync of tracked sellers into Postgres. Sources: https://www.discogs.com/forum/thread/822005, https://www.discogs.com/forum/thread/778418.
 - **Sync time.** Release lookups in Postgres are cheap: 50k IDs is 100 `get_releases` calls of 500. The bottleneck is reading the seller's listings from Discogs, which aren't in the data dump, at about 60 requests a minute and 100 listings a page. 60k listings take about 10 minutes.
