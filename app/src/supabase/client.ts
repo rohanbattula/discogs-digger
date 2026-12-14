@@ -90,3 +90,42 @@ export function getReleases(ids: number[]): Promise<Map<number, ReleaseRow>> {
   const supabase = getSupabase();
   return createReleaseLookup({ rpc: (fn, args) => supabase.rpc(fn, args) })(ids);
 }
+
+// Sync metadata (M2).
+
+export interface DumpMeta {
+  /** ISO date of the newest dump, e.g. "2026-12-01". */
+  dumpDate: string;
+  /** Releases above this id are newer than the dump (FR-3.3). */
+  maxReleaseId: number;
+}
+
+export interface SupabaseTables {
+  from(table: string): {
+    select(columns: string): PromiseLike<{ data: unknown; error: { message: string } | null }> & {
+      order(column: string, o: { ascending: boolean }): {
+        limit(n: number): PromiseLike<{ data: unknown; error: { message: string } | null }>;
+      };
+    };
+  };
+}
+
+/** The newest `dump_meta` row. */
+export async function fetchDumpMeta(sb: SupabaseTables = getSupabase() as unknown as SupabaseTables): Promise<DumpMeta> {
+  const { data, error } = await sb
+    .from('dump_meta')
+    .select('dump_date, max_release_id')
+    .order('dump_date', { ascending: false })
+    .limit(1);
+  if (error) throw new Error(error.message);
+  const row = (data as { dump_date: string; max_release_id: number | string }[] | null)?.[0];
+  if (!row) throw new Error('dump_meta is empty');
+  return { dumpDate: row.dump_date, maxReleaseId: Number(row.max_release_id) };
+}
+
+/** The `styles` table: id to name. */
+export async function fetchStyles(sb: SupabaseTables = getSupabase() as unknown as SupabaseTables) {
+  const { data, error } = await sb.from('styles').select('id, name');
+  if (error) throw new Error(error.message);
+  return (data ?? []) as { id: number; name: string }[];
+}
