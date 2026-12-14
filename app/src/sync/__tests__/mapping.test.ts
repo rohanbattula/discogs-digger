@@ -24,14 +24,31 @@ describe('grades', () => {
 });
 
 describe('isVinylFormat', () => {
-  it('accepts vinyl and rejects other media', () => {
-    expect(isVinylFormat('Vinyl, 12", 33 ⅓ RPM')).toBe(true);
-    expect(isVinylFormat('Box Set, Vinyl')).toBe(true);
-    expect(isVinylFormat('CD, Album')).toBe(false);
-    expect(isVinylFormat('Cassette')).toBe(false);
-    expect(isVinylFormat('')).toBe(false);
-    expect(isVinylFormat(null)).toBe(false);
+  // Real strings from a Discogs inventory page (December 2026).
+  it.each([
+    '12"',
+    '12", EP, RE',
+    '7", Single, RE',
+    '10", Comp, Ltd, RE, Cle',
+    '2x12", Album',
+    'LP',
+    '2xLP, Album, RE, RM',
+    '4xLP, Album, Dlx, RE, 30t',
+    'LP + LP, S/Sided, Etch + Album',
+    'LP, Album, 180 + CD, Album',
+    '12", Tra + 12", Tra + Album, RE',
+    'Vinyl, 12", 33 ⅓ RPM',
+    'Box Set, Vinyl',
+  ])('accepts vinyl: %s', (format) => {
+    expect(isVinylFormat(format)).toBe(true);
   });
+
+  it.each(['CD, Album', 'CD, Album, RP, Jew', 'CD, Comp', 'Cassette', 'File, MP3', '', null])(
+    'rejects other media: %s',
+    (format) => {
+      expect(isVinylFormat(format)).toBe(false);
+    },
+  );
 });
 
 describe('mapInventoryPage', () => {
