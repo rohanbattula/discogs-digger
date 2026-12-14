@@ -1,24 +1,64 @@
+import { FlashList } from '@shopify/flash-list';
+import { useQueryClient } from '@tanstack/react-query';
+import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect } from 'react';
-import { Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Pressable, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
+import {
+  FilterChips,
+  SearchField,
+  SortMenu,
+  deserializeFilters,
+  serializeFilters,
+  useFilteredListings,
+  type FilterContext,
+} from '../../filters';
+import { useFx } from '../../fx';
+import { FilterSheet, ToolbarButton } from '../../listings/FilterSheet';
+import { heardReleaseIdsFor } from '../../listings/format';
+import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
+import type { Listing } from '../../model/types';
+import { perf } from '../../perf/perf';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { useSeller, useSellerListings, useSync } from '../../sellers/hooks';
-import { SellerListingList } from '../../sellers/SellerListingList';
+import { listingsToQueue, usePlayerActions, usePlayerState } from '../../player';
+import { useCrate, useDigs, useHeard, usePassed, useSeller, useSellerListings, useSync, useVisit } from '../../sellers/hooks';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
-import { colors, spacing, type } from '../../theme/tokens';
-import { EmptyState } from '../../ui';
+import { colors, layout, spacing, type } from '../../theme/tokens';
+import { EmptyState, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
+import { parseRelease } from '../../ui/release';
+
+type Mode = 'list' | 'grid';
 
 export default function SellerScreen() {
   useRenderTiming('Seller');
-  const { username } = useLocalSearchParams<{ username: string }>();
+  const { username, digId } = useLocalSearchParams<{ username: string; digId?: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const { client } = useAuth();
+  const queryClient = useQueryClient();
+  const banner = useBanner();
+  const toast = useToast();
+
   const seller = useSeller(username);
-  const { listings } = useSellerListings(username);
+  const { listings, loaded } = useSellerListings(username);
   const sync = useSync(username);
+  const visit = useVisit(username);
+  const passed = usePassed();
+  const heard = useHeard();
+  const crate = useCrate();
+  const digs = useDigs(username);
+  const fx = useFx();
+  const player = usePlayerActions();
+  const playerState = usePlayerState();
+
+  const [mode, setMode] = useState<Mode>('list');
+  const [sheet, setSheet] = useState(false);
+
   const found = seller !== null;
   const { refreshIfStale } = sync;
 
@@ -29,18 +69,179 @@ export default function SellerScreen() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [found]);
 
+  const heardReleaseIds = useMemo(() => heardReleaseIdsFor(listings, heard.listingIds), [listings, heard.listingIds]);
+  const ctx = useMemo<FilterContext>(
+    () => ({
+      passedReleaseIds: passed.ids,
+      lastVisitAt: visit.lastVisit,
+      rates: fx.rates,
+      currency: fx.currency,
+      heardReleaseIds,
+    }),
+    [passed.ids, visit.lastVisit, fx.rates, fx.currency, heardReleaseIds],
+  );
+  const { filters, dispatch, results, facets } = useFilteredListings(listings, ctx);
+
+  // Opening a saved Dig applies its filters once.
+  const appliedDig = useRef<string | null>(null);
+  useEffect(() => {
+    if (!digId || appliedDig.current === digId) return;
+    const dig = digs.digs.find((d) => d.id === digId);
+    if (!dig) return;
+    appliedDig.current = digId;
+    const raw = typeof dig.filters === 'string' ? dig.filters : JSON.stringify(dig.filters);
+    dispatch({ type: 'load', filters: deserializeFilters(raw) });
+  }, [digId, digs.digs, dispatch]);
+
+  // Banners for a capped inventory and for incomplete style filtering (FR-8.10).
+  const capped = seller?.capped ?? false;
+  const limited = seller?.limitedFiltering ?? false;
+  useEffect(() => {
+    const cappedId = `capped:${username}`;
+    const limitedId = `limited:${username}`;
+    if (capped) banner.show({ id: cappedId, message: 'Showing the newest 10,000 listings' });
+    if (limited) banner.show({ id: limitedId, message: 'Style filters are incomplete: the release lookup is unavailable' });
+    return () => {
+      banner.dismiss(cappedId);
+      banner.dismiss(limitedId);
+    };
+  }, [capped, limited, username, banner]);
+
+  // Latest state for the stable row callbacks.
+  const latest = useRef({ crate, passed, toast, listings });
+  useEffect(() => {
+    latest.current = { crate, passed, toast, listings };
+  });
+
+  const onPress = useCallback(
+    (l: Listing) => router.push({ pathname: '/release/[id]', params: { id: String(l.releaseId) } }),
+    [router],
+  );
+  const onPressIn = useCallback(
+    (l: Listing) => {
+      void queryClient.prefetchQuery({
+        queryKey: ['release', l.releaseId],
+        staleTime: Infinity,
+        queryFn: async () =>
+          parseRelease(
+            await perf.time(`GET /releases/${l.releaseId}`, 'fetch', () => client.getJson(`/releases/${l.releaseId}`)),
+            l.releaseId,
+          ),
+      });
+    },
+    [queryClient, client],
+  );
+  const onLike = useCallback((l: Listing) => {
+    const { crate: c } = latest.current;
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    if (c.has(l.id)) void c.remove(l.id);
+    else void c.add(l);
+  }, []);
+  const onPass = useCallback((l: Listing) => {
+    const { passed: p, toast: t } = latest.current;
+    void p.pass(l.releaseId);
+    t.show('Passed', { action: { label: 'Undo', onPress: () => void p.unpass(l.releaseId) } });
+  }, []);
+
+  const playResults = (shuffle: boolean) => {
+    const items = listingsToQueue(results);
+    if (items.length === 0) {
+      toast.show('Nothing to play in these results');
+      return;
+    }
+    player.playQueue(items, { shuffle });
+  };
+
+  const saveDig = (name: string) => {
+    void digs.save({
+      id: `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+      seller: username,
+      name,
+      filters: serializeFilters(filters),
+      createdAt: new Date().toISOString(),
+    });
+    toast.show('Saved as Dig');
+  };
+
+  const syncing = sync.running;
+  const showSkeleton = useDelayedFlag(150, listings.length === 0 && (!loaded || syncing));
+  const noElectronic = loaded && !syncing && listings.length === 0 && seller?.lastSyncedAt != null;
+  const noMatch = listings.length > 0 && results.length === 0;
+
+  const playingId = playerState.current?.listingId ?? null;
+  const columns = mode === 'grid' ? 2 : 1;
+  const cellWidth = Math.floor((width - spacing.xl * 2 - GRID_GAP) / 2);
+
   const header = seller ? (
-    <View style={{ paddingBottom: spacing.lg }}>
-      <SellerSyncHeader
-        seller={seller}
-        progress={sync.progress}
-        onCancel={sync.cancel}
-        onResume={() => sync.start('auto')}
-        onRetry={() => sync.start('auto')}
-        onFullRefresh={() => sync.fullRefresh()}
-      />
+    <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <SellerSyncHeader
+          seller={seller}
+          progress={sync.progress}
+          onCancel={sync.cancel}
+          onResume={() => sync.start('auto')}
+          onRetry={() => sync.start('auto')}
+          onFullRefresh={() => sync.fullRefresh()}
+        />
+        <UpdatingNote visible={syncing && listings.length > 0} />
+      </View>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <SearchField value={filters.query} onChangeText={(v) => dispatch({ type: 'setQuery', value: v })} />
+      </View>
+      <FilterChips filters={filters} currency={fx.currency} onOpenPanel={() => setSheet(true)} dispatch={dispatch} />
+      <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <Text style={[type.secondary, { flex: 1, color: colors.secondary }]} accessibilityLiveRegion="polite">
+          {results.length.toLocaleString('en-US')} {results.length === 1 ? 'record' : 'records'}
+        </Text>
+        <SortMenu sortKey={filters.sortKey} sortDir={filters.sortDir} onChange={(key, dir) => dispatch({ type: 'setSort', key, dir })} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={mode === 'list' ? 'Show as grid' : 'Show as list'}
+          onPress={() => setMode(mode === 'list' ? 'grid' : 'list')}
+          style={{ minHeight: layout.minTouch, minWidth: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}
+        >
+          <Text style={[type.secondary, { fontWeight: '500', color: colors.accent }]}>{mode === 'list' ? 'Grid' : 'List'}</Text>
+        </Pressable>
+      </View>
+      <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm }}>
+        <ToolbarButton label="Play" primary onPress={() => playResults(false)} />
+        <ToolbarButton label="Shuffle" onPress={() => playResults(true)} />
+      </View>
     </View>
   ) : null;
+
+  const empty = noElectronic ? (
+    <EmptyState message="This seller has no electronic vinyl" />
+  ) : noMatch ? (
+    <EmptyState message="No records match these filters" actionLabel="Clear filters" onAction={() => dispatch({ type: 'reset' })} />
+  ) : showSkeleton ? (
+    <View>
+      {Array.from({ length: 8 }, (_, i) => (
+        <ListingRowSkeleton key={i} />
+      ))}
+    </View>
+  ) : null;
+
+  const renderItem = ({ item }: { item: Listing }) => {
+    const row = (
+      <ListingRow
+        listing={item}
+        variant={mode}
+        cellWidth={cellWidth}
+        currency={fx.currency}
+        rates={fx.rates}
+        lastVisitAt={visit.lastVisit}
+        heard={heardReleaseIds.has(item.releaseId)}
+        liked={crate.ids.has(item.id)}
+        playing={playingId === item.id}
+        onPress={onPress}
+        onPressIn={onPressIn}
+        onLike={onLike}
+        onPass={onPass}
+      />
+    );
+    return mode === 'grid' ? <View style={{ alignItems: 'center' }}>{row}</View> : row;
+  };
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
@@ -55,10 +256,32 @@ export default function SellerScreen() {
         {seller?.username ?? username}
       </Text>
       {seller ? (
-        <SellerListingList listings={listings} header={header ?? undefined} />
+        <FlashList
+          key={mode}
+          data={results}
+          numColumns={columns}
+          keyExtractor={(l) => String(l.id)}
+          renderItem={renderItem}
+          extraData={{ mode, playingId, ids: crate.ids, heardReleaseIds, rates: fx.rates, currency: fx.currency, last: visit.lastVisit }}
+          getItemType={() => mode}
+          ListHeaderComponent={header}
+          ListEmptyComponent={empty}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ paddingBottom: layout.miniPlayerHeight + 40 }}
+        />
       ) : (
         <EmptyState message="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
       )}
+      <FilterSheet
+        visible={sheet}
+        filters={filters}
+        facets={facets}
+        dispatch={dispatch}
+        resultCount={results.length}
+        currency={fx.currency}
+        onClose={() => setSheet(false)}
+        onSaveDig={saveDig}
+      />
     </View>
   );
 }

@@ -257,3 +257,26 @@ export function useSuggestedSellers(): { username: string; crated: number }[] {
     return [...counts].map(([username, crated]) => ({ username, crated })).sort((a, b) => b.crated - a.crated);
   }, [items, sellers]);
 }
+
+/**
+ * The previous visit time, read once when the screen opens; the new visit is
+ * written when it closes, so "New since last visit" compares against the
+ * visit before this one.
+ */
+export function useVisit(username: string): { lastVisit: string | null; ready: boolean } {
+  const { store } = useData();
+  const [state, setState] = useState<{ lastVisit: string | null; ready: boolean }>({ lastVisit: null, ready: false });
+  useEffect(() => {
+    let alive = true;
+    store.getSeller(username).then((s) => {
+      if (alive) setState({ lastVisit: s?.lastVisitedAt ?? null, ready: true });
+    });
+    return () => {
+      alive = false;
+      void store.getSeller(username).then((s) => {
+        if (s) void store.updateSeller(username, { lastVisitedAt: new Date().toISOString() });
+      });
+    };
+  }, [store, username]);
+  return state;
+}
