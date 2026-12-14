@@ -90,8 +90,8 @@ def test_full_load_of_fixture(db, sample_xml):
     # style ids resolve through the lookup table
     resolved = q(db, "select s.name from releases r, styles s where r.id = 101 and s.id = any(r.styles) order by s.name")
     assert [r[0] for r in resolved] == ["Deep House", "Techno"]
-    # staging is gone and indexes have their canonical names
-    assert q(db, "select to_regclass('public.releases_staging'), to_regclass('public.releases_old')") == [(None, None)]
+    # no leftover tables, and only the primary key exists
+    assert q(db, "select to_regclass('public.releases_staging'), to_regclass('public.releases_batch')") == [(None, None)]
     idx = {r[0] for r in q(db, "select indexname from pg_indexes where tablename = 'releases'")}
     assert idx == {"releases_pkey"}
 
@@ -128,7 +128,7 @@ def test_anon_cannot_read_releases_but_can_call_function(db, sample_xml):
 
 
 def test_rls_blocks_even_if_grant_returns(db, sample_xml):
-    """After a swap the new table must still have RLS on and no anon access."""
+    """A reload must leave RLS on and give anon no access."""
     run_load(db, sample_xml, dt.date(2026, 1, 1))
     run_load(db, sample_xml, dt.date(2026, 2, 1))
     assert q(db, "select relrowsecurity from pg_class where oid = 'public.releases'::regclass") == [(True,)]
@@ -138,38 +138,84 @@ def test_rls_blocks_even_if_grant_returns(db, sample_xml):
             conn.execute("select 1 from releases limit 1")
 
 
-def test_second_load_swaps_atomically(db, sample_xml):
+NEW_RELEASE = (
+    b'<release id="500"><artists><artist><name>New One</name><join/></artist></artists>'
+    b"<title>Fresh</title><formats><format name=\"Vinyl\" qty=\"1\"/></formats>"
+    b"<genres><genre>Electronic</genre></genres><styles><style>Brand New Style</style></styles>"
+    b"</release></releases>"
+)
+
+
+def row_versions(db):
+    return q(db, "select id, xmin::text from releases order by id")
+
+
+def test_reload_of_same_dump_changes_nothing(db, sample_xml):
     run_load(db, sample_xml, dt.date(2026, 1, 1))
-    second = make_xml(sample_xml, {101, 104, 105, 106, 107, 108, 109, 111, 112, 103})
-    # add a brand new electronic vinyl release with a new style
-    second = second.replace(
-        b"</releases>",
-        b'<release id="500"><artists><artist><name>New One</name><join/></artist></artists>'
-        b"<title>Fresh</title><formats><format name=\"Vinyl\" qty=\"1\"/></formats>"
-        b"<genres><genre>Electronic</genre></genres><styles><style>Brand New Style</style></styles>"
-        b"</release></releases>",
-    )
+    versions = row_versions(db)
+    size = q(db, "select pg_relation_size('releases'), pg_indexes_size('releases')")
+    run_load(db, sample_xml, dt.date(2026, 2, 1))
+    # an unchanged row keeps its tuple: same xmin, no dead tuples, same size
+    assert row_versions(db) == versions
+    assert q(db, "select pg_relation_size('releases'), pg_indexes_size('releases')") == size
+    assert q(db, "select count(*) from releases") == [(8,)]
+    assert q(db, "select to_regclass('public.releases_batch')") == [(None,)]
+
+
+def test_batches_commit_separately(db, sample_xml):
+    with psycopg.connect(db, autocommit=True) as conn:
+        styles = load_styles(conn)
+        stats = Stats()
+        rows = iter_releases(io.BytesIO(sample_xml), styles, stats, log=lambda *_: None)
+        logs = []
+        load(db, rows, styles, dt.date(2026, 1, 1), stats, connection=conn, log=logs.append, batch_size=3)
+    assert [l for l in logs if l.startswith("wrote")] == ["wrote 3 rows", "wrote 6 rows", "wrote 8 rows"]
+    assert [r[0] for r in q(db, "select id from releases order by id")] == KEPT_IDS
+
+
+def test_changed_release_is_updated_and_new_one_added(db, sample_xml):
+    run_load(db, sample_xml, dt.date(2026, 1, 1))
+    before = dict(row_versions(db))
+    second = sample_xml.replace(b"</releases>", NEW_RELEASE)
+    second = second.replace(b"<released>1999", b"<released>1998", 1)
     result = run_load(db, second, dt.date(2026, 2, 1))
     assert result.previous_count == 8 and result.row_count == 9
-    ids = [r[0] for r in q(db, "select id from releases order by id")]
-    assert ids == KEPT_IDS + [500]
-    assert q(db, "select to_regclass('public.releases_old'), to_regclass('public.releases_staging')") == [(None, None)]
+    after = dict(row_versions(db))
+    assert sorted(after) == KEPT_IDS + [500]
+    assert {i for i in before if before[i] != after[i]} == {101}
+    assert q(db, "select year from releases where id = 101") == [(1998,)]
+    assert q(db, "select count(*) from styles where name = 'Brand New Style'") == [(1,)]
     assert [r[0] for r in q(db, "select dump_date from dump_meta order by dump_date")] == [
         dt.date(2026, 1, 1), dt.date(2026, 2, 1)]
-    assert q(db, "select count(*) from styles where name = 'Brand New Style'") == [(1,)]
-    # the function keeps working against the swapped table
     assert q(db, "select count(*) from get_releases(array[500, 101]::bigint[])") == [(2,)]
 
 
-def test_count_check_blocks_shrunken_load_and_keeps_old_data(db, sample_xml):
+def test_release_missing_from_new_dump_is_deleted(db, sample_xml):
     run_load(db, sample_xml, dt.date(2026, 1, 1))
-    shrunk = make_xml(sample_xml, {101, 104})
-    with pytest.raises(CountCheckError):
-        run_load(db, shrunk, dt.date(2026, 2, 1))
-    assert [r[0] for r in q(db, "select id from releases order by id")] == KEPT_IDS
-    assert q(db, "select count(*) from dump_meta") == [(1,)]
-    assert q(db, "select to_regclass('public.releases_staging')") == [(None,)]
-    assert q(db, "select count(*) from get_releases(array[101]::bigint[])") == [(1,)]
+    keep = set(KEPT_IDS) - {109}
+    result = run_load(db, make_xml(sample_xml, keep), dt.date(2026, 2, 1))
+    assert result.row_count == 7
+    assert [r[0] for r in q(db, "select id from releases order by id")] == sorted(keep)
+    assert q(db, "select count(*) from get_releases(array[109]::bigint[])") == [(0,)]
+
+
+def test_dump_meta_is_updated(db, sample_xml):
+    run_load(db, sample_xml, dt.date(2026, 1, 1))
+    run_load(db, make_xml(sample_xml, set(KEPT_IDS) - {111}), dt.date(2026, 2, 1))
+    assert q(db, "select dump_date, max_release_id, row_count from dump_meta order by dump_date") == [
+        (dt.date(2026, 1, 1), 111, 8), (dt.date(2026, 2, 1), 109, 7)]
+    # loading the same date again replaces its row
+    run_load(db, make_xml(sample_xml, set(KEPT_IDS) - {111}), dt.date(2026, 2, 1))
+    assert q(db, "select count(*) from dump_meta") == [(2,)]
+
+
+def test_get_releases_columns(db, sample_xml):
+    run_load(db, sample_xml, dt.date(2026, 1, 1))
+    with psycopg.connect(db, autocommit=True) as conn:
+        cur = conn.execute("select * from get_releases(array[101]::bigint[])")
+        assert [d.name for d in cur.description] == [
+            "id", "year", "country", "labels", "styles", "format_descriptions",
+            "video_ids", "video_titles", "master_id"]
 
 
 def test_force_overrides_count_check(db, sample_xml):
