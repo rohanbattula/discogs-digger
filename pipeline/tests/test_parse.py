@@ -49,12 +49,6 @@ def test_electronic_as_second_genre_is_kept(kept):
     assert 108 in kept[0]
 
 
-def test_artist_joins_and_disambiguation(kept):
-    rows, _, _ = kept
-    assert rows[101].artists == "Alpha & Beta"
-    assert rows[105].artists == "Delta Feat. Epsilon, Zeta"
-
-
 @pytest.mark.parametrize("rid,year", [(101, 1999), (104, 1999), (105, None), (106, None), (108, 1988)])
 def test_years(kept, rid, year):
     assert kept[0][rid].year == year
@@ -130,7 +124,6 @@ def test_master_id(kept):
 
 def test_unicode_survives(kept):
     row = kept[0][106]
-    assert row.title == "Ünïcødé — 日本語 ♫"
     assert row.labels[0]["name"] == "Café Records"
 
 

@@ -52,15 +52,6 @@ def _new_db(admin_url, migrations):
 @pytest.fixture
 def db(pg_admin_url):
     """Fresh database with 0001 applied (works on any Postgres)."""
-    name, url = _new_db(pg_admin_url, MIGRATIONS[:1])
-    yield url
-    with psycopg.connect(pg_admin_url, autocommit=True) as admin:
-        admin.execute(f'drop database "{name}" with (force)')
-
-
-@pytest.fixture
-def db_search(pg_admin_url):
-    """Fresh database with 0001 and 0002 (needs pg_trgm; skipped without it)."""
     name, url = _new_db(pg_admin_url, MIGRATIONS)
     yield url
     with psycopg.connect(pg_admin_url, autocommit=True) as admin:
@@ -93,9 +84,9 @@ def test_full_load_of_fixture(db, sample_xml):
     assert q(db, "select dump_date, max_release_id, row_count from dump_meta") == [(dt.date(2026, 1, 1), 111, 8)]
     names = {r[0] for r in q(db, "select name from styles")}
     assert {"Techno", "Deep House", "Ambient"} <= names
-    row = q(db, "select title, artists, year, labels, styles, video_ids from releases where id = 101")[0]
-    assert row[:3] == ("Two Hands", "Alpha & Beta", 1999)
-    assert len(row[3]) == 3 and row[5] == ["dQw4w9WgXcQ"]
+    row = q(db, "select year, labels, styles, video_ids from releases where id = 101")[0]
+    assert row[0] == 1999
+    assert len(row[1]) == 3 and row[3] == ["dQw4w9WgXcQ"]
     # style ids resolve through the lookup table
     resolved = q(db, "select s.name from releases r, styles s where r.id = 101 and s.id = any(r.styles) order by s.name")
     assert [r[0] for r in resolved] == ["Deep House", "Techno"]
@@ -115,7 +106,7 @@ def test_get_releases_returns_found_rows_only(db, sample_xml):
 def test_get_releases_caps_at_500(db):
     with psycopg.connect(db, autocommit=True) as conn:
         conn.execute(
-            "insert into releases (id, title, artists) select g, 't' || g, 'a' from generate_series(1, 600) g"
+            "insert into releases (id) select g from generate_series(1, 600) g"
         )
     ids = list(range(1, 601))
     assert q(db, "select count(*) from get_releases(%s::bigint[])", ids) == [(500,)]
@@ -188,31 +179,6 @@ def test_force_overrides_count_check(db, sample_xml):
     assert [r[0] for r in q(db, "select id from releases order by id")] == [101, 104]
 
 
-def test_search_catalog_by_artist_and_catno(db_search, sample_xml):
-    run_load(db_search, sample_xml, dt.date(2026, 1, 1))
-    assert [r[0] for r in q(db_search, "select id from search_catalog('alpha')")] == [101]
-    assert [r[0] for r in q(db_search, "select id from search_catalog('FL-1')")] == [101]
-    assert [r[0] for r in q(db_search, "select id from search_catalog('quiet sleeve')")] == [109]
-    assert [r[0] for r in q(db_search, "select id from search_catalog('café')")] == [106]
-    assert q(db_search, "select count(*) from search_catalog('zz')") == [(0,)]
-    # A query of only wildcards is escaped, so it matches nothing.
-    assert q(db_search, "select count(*) from search_catalog(%s)", "%%%") == [(0,)]
-    assert q(db_search, "select count(*) from search_catalog(%s)", "___") == [(0,)]
-    with psycopg.connect(db_search, autocommit=True) as conn:
-        conn.execute("set role anon")
-        assert conn.execute("select count(*) from search_catalog('alpha')").fetchone() == (1,)
-
-
-def test_search_catalog_caps_limit_at_100(db_search):
-    with psycopg.connect(db_search, autocommit=True) as conn:
-        conn.execute(
-            "insert into releases (id, title, artists) "
-            "select g, 'common title ' || g, 'artist' from generate_series(1, 150) g"
-        )
-    assert q(db_search, "select count(*) from search_catalog('common title', 1000)") == [(100,)]
-    assert q(db_search, "select count(*) from search_catalog('common title', 5)") == [(5,)]
-
-
 def test_cli_run_and_size(db, sample_gz, capsys):
     assert cli.main(["--db-url", db, "run", "--file", str(sample_gz)]) == 0
     assert q(db, "select dump_date from dump_meta") == [(dt.date(2026, 1, 1),)]
@@ -229,10 +195,3 @@ def test_cli_count_check_exit_code(db, sample_xml, tmp_path):
     assert cli.main(["--db-url", db, "run", "--file", str(first)]) == 0
     assert cli.main(["--db-url", db, "run", "--file", str(small)]) == 2
     assert cli.main(["--db-url", db, "run", "--file", str(small), "--force"]) == 0
-
-
-def test_search_index_survives_swap_with_canonical_name(db_search, sample_xml):
-    run_load(db_search, sample_xml, dt.date(2026, 1, 1))
-    run_load(db_search, sample_xml, dt.date(2026, 2, 1))
-    idx = {r[0] for r in q(db_search, "select indexname from pg_indexes where tablename = 'releases'")}
-    assert idx == {"releases_pkey", "releases_search_trgm"}

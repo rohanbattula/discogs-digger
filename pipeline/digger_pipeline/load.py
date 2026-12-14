@@ -41,7 +41,7 @@ def load_styles(conn: psycopg.Connection) -> StyleMap:
 
 def _row(r: Release) -> tuple:
     return (
-        r.id, r.title, r.artists, r.year, r.country, Jsonb(r.labels), r.styles,
+        r.id, r.year, r.country, Jsonb(r.labels), r.styles,
         r.format_descriptions, r.video_ids, r.video_titles, r.master_id,
     )
 
