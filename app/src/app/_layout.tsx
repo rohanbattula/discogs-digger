@@ -8,8 +8,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { ExpiredModal } from '../components/ExpiredModal';
+import { PerfOverlay } from '../perf/PerfOverlay';
 import { SellersProvider } from '../sellers/SellersContext';
+import { SettingsProvider } from '../settings/SettingsProvider';
 import { colors } from '../theme/tokens';
+import { BannerProvider } from '../ui/BannerProvider';
+import { RateLimitBanner } from '../ui/RateLimitBanner';
+import { ToastProvider } from '../ui/ToastProvider';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -28,6 +33,8 @@ function Routes() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={hasSession}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="release/[id]" />
+          <Stack.Screen name="buy/[listingId]" options={{ presentation: 'modal', gestureEnabled: true }} />
         </Stack.Protected>
         <Stack.Protected guard={!hasSession}>
           <Stack.Screen name="sign-in" />
@@ -45,10 +52,18 @@ export default function RootLayout() {
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
-            <SellersProvider>
-              <StatusBar style="light" />
-              <Routes />
-            </SellersProvider>
+            <SettingsProvider>
+              <BannerProvider>
+                <ToastProvider>
+                  <SellersProvider>
+                    <StatusBar style="light" />
+                    <Routes />
+                    <RateLimitBanner />
+                    <PerfOverlay />
+                  </SellersProvider>
+                </ToastProvider>
+              </BannerProvider>
+            </SettingsProvider>
           </AuthProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
