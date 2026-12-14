@@ -26,13 +26,19 @@ returns table (
 )
 language sql stable security definer set search_path = public
 as $$
-  select r.id, r.title, r.artists, r.year, r.country, r.labels, r.styles,
-         r.format_descriptions, r.video_ids, r.video_titles, r.master_id
-  from public.releases r
-  where length(trim(q)) >= 3
-    and public.release_search_text(r.artists, r.title, r.labels)
-        like '%' || replace(replace(replace(lower(trim(q)), '\', '\\'), '%', '\%'), '_', '\_') || '%'
-  order by public.similarity(public.release_search_text(r.artists, r.title, r.labels), lower(trim(q))) desc, r.id
+  -- Rank at most 1000 matches: a broad query ("house") matches most of the
+  -- catalog, and ranking every match would pass the API's statement timeout.
+  select c.id, c.title, c.artists, c.year, c.country, c.labels, c.styles,
+         c.format_descriptions, c.video_ids, c.video_titles, c.master_id
+  from (
+    select r.*, public.release_search_text(r.artists, r.title, r.labels) as search_text
+    from public.releases r
+    where length(trim(q)) >= 3
+      and public.release_search_text(r.artists, r.title, r.labels)
+          like '%' || replace(replace(replace(lower(trim(q)), '\', '\\'), '%', '\%'), '_', '\_') || '%'
+    limit 1000
+  ) c
+  order by public.similarity(c.search_text, lower(trim(q))) desc, c.id
   limit greatest(1, least(coalesce(lim, 50), 100))
 $$;
 
