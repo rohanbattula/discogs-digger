@@ -3,7 +3,6 @@ export interface Settings {
   skimStartPercent: number;
   /** Skim mode: seconds before advancing to the next record. */
   skimSeconds: number;
-  currency: string;
   showPassed: boolean;
   perfOverlay: boolean;
 }
@@ -11,7 +10,6 @@ export interface Settings {
 export const defaultSettings: Settings = {
   skimStartPercent: 30,
   skimSeconds: 20,
-  currency: 'USD',
   showPassed: false,
   perfOverlay: false,
 };
@@ -35,7 +33,6 @@ export function parseSettings(raw: string | null | undefined): Settings {
   return {
     skimStartPercent: clampNumber(obj.skimStartPercent, 0, 90, d.skimStartPercent),
     skimSeconds: clampNumber(obj.skimSeconds, 5, 120, d.skimSeconds),
-    currency: typeof obj.currency === 'string' && /^[A-Z]{3}$/.test(obj.currency) ? obj.currency : d.currency,
     showPassed: typeof obj.showPassed === 'boolean' ? obj.showPassed : d.showPassed,
     perfOverlay: typeof obj.perfOverlay === 'boolean' ? obj.perfOverlay : d.perfOverlay,
   };

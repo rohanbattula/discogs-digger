@@ -3,6 +3,7 @@ import { Alert, Switch, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { ScreenShell } from '../../components/ScreenShell';
+import { useFx } from '../../fx';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { useSettings } from '../../settings/SettingsProvider';
 import { CURRENCIES } from '../../settings/settings';
@@ -30,6 +31,7 @@ export default function Settings() {
   useRenderTiming('Settings');
   const { state, signOut } = useAuth();
   const { settings, update } = useSettings();
+  const { currency, setCurrency } = useFx();
   const username = state.status === 'signedOut' ? '' : state.username;
 
   const confirmSignOut = () =>
@@ -71,7 +73,11 @@ export default function Settings() {
 
       <Section title="Preferences">
         <Row label="Currency">
-          <Segmented options={CURRENCIES} value={(CURRENCIES as readonly string[]).includes(settings.currency) ? (settings.currency as (typeof CURRENCIES)[number]) : 'USD'} onChange={(currency) => update({ currency })} />
+          <Segmented
+            options={CURRENCIES}
+            value={(CURRENCIES as readonly string[]).includes(currency) ? (currency as (typeof CURRENCIES)[number]) : 'USD'}
+            onChange={(c) => void setCurrency(c).catch(() => {})}
+          />
         </Row>
         <Toggle label="Show passed records" value={settings.showPassed} onChange={(showPassed) => update({ showPassed })} last />
       </Section>
