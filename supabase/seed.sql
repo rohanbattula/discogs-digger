@@ -8,10 +8,10 @@ insert into public.releases
 values
   (1001, 'Spectrum EP', 'Example Artist', 1999, 'UK',
    '[{"name": "Example Records", "catno": "EX-001"}]', '{1,4}',
-   '{12",EP,33 ⅓ RPM}', '{dQw4w9WgXcQ}', '{Spectrum}', 5001),
+   array['12"', 'EP', '33 ⅓ RPM'], '{dQw4w9WgXcQ}', '{Spectrum}', 5001),
   (1002, 'Night Drive', 'Artist A & Artist B', 2004, 'DE',
    '[{"name": "Sample Label", "catno": "SL 12"}]', '{2}',
-   '{12",Reissue}', '{}', '{}', null),
+   array['12"', 'Reissue'], '{}', '{}', null),
   (1003, 'Slow Light', 'Ambient Person', null, 'US',
    '[]', '{3}', '{LP,Album}', '{9bZkp7q19f0}', '{Slow Light}', 5003)
 on conflict do nothing;
