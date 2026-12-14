@@ -1,0 +1,191 @@
+import { Image } from 'expo-image';
+import { useState } from 'react';
+import { FlatList, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+
+import { colors, layout, radii, spacing, type } from '../theme/tokens';
+import type { Listing, ReleaseDetail } from './release';
+
+const ART = 300;
+const GAP = 12;
+
+interface Props {
+  release: ReleaseDetail;
+  /** Wave 2 wires this to the player. Play buttons are hidden while it is absent. */
+  onPlayVideo?: (videoId: string) => void;
+  /** Copies at the user's other sellers (FR-7.2). */
+  otherListings?: Listing[];
+  onBuyListing?: (listingId: number) => void;
+}
+
+function Chip({ label }: { label: string }) {
+  return (
+    <Text style={[type.caption, { color: colors.text, backgroundColor: colors.raised, paddingHorizontal: 10, lineHeight: 24, borderRadius: radii.chip, overflow: 'hidden' }]}>
+      {label}
+    </Text>
+  );
+}
+
+function Gallery({ images }: { images: string[] }) {
+  const { width } = useWindowDimensions();
+  const [page, setPage] = useState(0);
+  const side = (width - ART) / 2;
+  if (images.length === 0) {
+    return <View style={{ marginTop: spacing.sm, alignSelf: 'center', width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised }} />;
+  }
+  return (
+    <View>
+      <FlatList
+        horizontal
+        data={images}
+        keyExtractor={(u) => u}
+        showsHorizontalScrollIndicator={false}
+        snapToInterval={ART + GAP}
+        decelerationRate="fast"
+        contentContainerStyle={{ paddingHorizontal: side, gap: GAP, paddingTop: spacing.sm }}
+        onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (ART + GAP)))}
+        renderItem={({ item, index }) => (
+          <Image
+            source={{ uri: item }}
+            accessibilityLabel={`Artwork ${index + 1} of ${images.length}`}
+            contentFit="cover"
+            transition={150}
+            style={{ width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised }}
+          />
+        )}
+      />
+      {images.length > 1 && (
+        <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: spacing.md }}>
+          {images.map((u, i) => (
+            <View key={u} style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: i === page ? colors.text : '#3A3A40' }} />
+          ))}
+        </View>
+      )}
+    </View>
+  );
+}
+
+function PlayButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}
+    >
+      <Text style={[type.rowTitle, { color: colors.accent }]}>▶</Text>
+    </Pressable>
+  );
+}
+
+export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing }: Props) {
+  const meta = [r.label, r.catno, r.year, r.country].filter(Boolean).join(' · ');
+  return (
+    <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}>
+      <Gallery images={r.images} />
+
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs }}>
+        <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
+          {r.title}
+        </Text>
+        <Text style={[type.body, { color: colors.secondary }]}>{r.artist}</Text>
+        {!!meta && <Text style={[type.secondary, { color: colors.tertiary }]}>{meta}</Text>}
+        {r.formats.length > 0 && (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm }}>
+            {r.formats.map((f) => (
+              <Chip key={f} label={f} />
+            ))}
+          </View>
+        )}
+      </View>
+
+      {r.tracklist.length > 0 && (
+        <View style={{ marginTop: spacing.xl }}>
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm }]}>
+            Tracklist
+          </Text>
+          {r.tracklist.map((t, i) => (
+            <View
+              key={`${t.position}-${i}`}
+              accessible
+              accessibilityLabel={`${t.position} ${t.title}${t.videoId ? '' : ', no video'}`}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: spacing.md,
+                minHeight: 52,
+                paddingLeft: spacing.xl,
+                paddingRight: spacing.sm,
+                borderBottomWidth: 1,
+                borderBottomColor: colors.hairline,
+                opacity: t.videoId ? 1 : 0.45,
+              }}
+            >
+              <Text style={[type.secondary, { color: colors.tertiary, width: 28 }]}>{t.position}</Text>
+              <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text, flex: 1 }]}>
+                {t.title}
+              </Text>
+              <Text style={[type.caption, { color: colors.tertiary }]}>{t.duration}</Text>
+              {t.videoId && onPlayVideo ? (
+                <PlayButton label={`Play ${t.title}`} onPress={() => onPlayVideo(t.videoId!)} />
+              ) : (
+                <View style={{ width: layout.minTouch }} />
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
+      {r.otherVideos.length > 0 && onPlayVideo && (
+        <View style={{ marginTop: spacing.xl }}>
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm }]}>
+            Videos
+          </Text>
+          {r.otherVideos.map((v) => (
+            <View key={v.videoId} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 52, paddingLeft: spacing.xl, paddingRight: spacing.sm, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
+              <Text numberOfLines={1} style={[type.body, { color: colors.text, flex: 1 }]}>
+                {v.title || 'Video'}
+              </Text>
+              <PlayButton label={`Play ${v.title || 'video'}`} onPress={() => onPlayVideo(v.videoId)} />
+            </View>
+          ))}
+        </View>
+      )}
+
+      {otherListings && otherListings.length > 0 && (
+        <View style={{ marginTop: spacing.xl }}>
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm }]}>
+            Copies at your sellers
+          </Text>
+          {otherListings.map((l) => (
+            <View key={l.id} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingLeft: spacing.xl, paddingRight: spacing.lg, gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
+              <View style={{ flex: 1 }}>
+                <Text style={[type.rowTitle, { color: colors.text }]}>{l.seller}</Text>
+                <Text style={[type.caption, { color: colors.secondary }]}>
+                  {l.price} · {l.condition}
+                </Text>
+              </View>
+              {onBuyListing && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Buy from ${l.seller}`}
+                  onPress={() => onBuyListing(l.id)}
+                  style={{ minWidth: 56, minHeight: layout.minTouch, paddingHorizontal: 14, borderRadius: radii.chip, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Text style={[type.secondary, { color: colors.accent, fontWeight: '600' }]}>Buy</Text>
+                </Pressable>
+              )}
+            </View>
+          ))}
+        </View>
+      )}
+
+      <Pressable
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(r.discogsUrl)}
+        style={{ marginTop: spacing.xl, marginHorizontal: spacing.xl, minHeight: 52, justifyContent: 'center' }}
+      >
+        <Text style={[type.rowTitle, { color: colors.accent }]}>Open on Discogs</Text>
+      </Pressable>
+    </ScrollView>
+  );
+}
