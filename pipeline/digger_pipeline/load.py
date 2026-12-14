@@ -235,6 +235,11 @@ def size_report(conn: psycopg.Connection) -> str:
         lines.append(f"  index {name}: {size}")
     count = conn.execute("select count(*) from public.releases").fetchone()[0]
     lines.append(f"rows in releases: {count:,}")
+    # Where the table's bytes go, so a trim can target the biggest columns.
+    sums = ", ".join(f"coalesce(sum(pg_column_size({c})), 0)" for c in COLUMNS)
+    totals = conn.execute(f"select {sums} from public.releases").fetchone()
+    for c, total in sorted(zip(COLUMNS, totals), key=lambda t: -t[1]):
+        lines.append(f"  column {c}: {total / 1e6:,.1f} MB")
     lines.append(
         "database total: "
         + pretty("select pg_size_pretty(pg_database_size(current_database()))")
