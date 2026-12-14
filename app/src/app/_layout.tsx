@@ -63,6 +63,8 @@ function Routes() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={hasSession}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="seller/[username]" />
+          <Stack.Screen name="add-seller" options={{ presentation: 'modal', gestureEnabled: true }} />
           <Stack.Screen name="now-playing" options={SHEET} />
           <Stack.Screen name="queue" options={SHEET} />
           <Stack.Screen name="release/[id]" />

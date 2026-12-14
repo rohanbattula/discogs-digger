@@ -1,6 +1,8 @@
 import { config } from '../config';
 import { buildAuthHeader, Credentials } from '../auth/oauth';
-import { AuthExpiredError, DiscogsQueue, FetchLike, RequestOptions, ResponseLike } from './queue';
+import type { ListingStatus } from '../model/types';
+import { DiscogsReleaseJson, InventoryPage, InventoryPageJson, listingStatusFromDiscogs, mapInventoryPage } from '../sync/mapping';
+import { AuthExpiredError, DiscogsHttpError, DiscogsQueue, FetchLike, RequestOptions, ResponseLike } from './queue';
 
 export const API_BASE = 'https://api.discogs.com';
 // Generic on purpose: no personal details in the user agent.
@@ -56,3 +58,93 @@ export const discogsKeys = () => ({
   consumerKey: config.discogsConsumerKey,
   consumerSecret: config.discogsConsumerSecret,
 });
+
+// Endpoint helpers (M2). Each goes through the shared queue via `client`.
+
+export interface SellerProfile {
+  username: string;
+  avatarUrl: string | null;
+  /** Seller rating, percent, when the user sells. */
+  rating: number | null;
+  numForSale: number | null;
+}
+
+interface ProfileJson {
+  username: string;
+  avatar_url?: string;
+  seller_rating?: number | string;
+  num_for_sale?: number;
+}
+
+/** GET /users/{username}. Throws DiscogsHttpError(404) for an unknown user. */
+export async function getUserProfile(
+  client: DiscogsClient,
+  username: string,
+  signal?: AbortSignal,
+): Promise<SellerProfile> {
+  const j = await client.getJson<ProfileJson>(`/users/${encodeURIComponent(username)}`, { signal });
+  const rating = j.seller_rating === undefined ? NaN : Number(j.seller_rating);
+  return {
+    username: j.username,
+    avatarUrl: j.avatar_url || null,
+    rating: Number.isFinite(rating) ? rating : null,
+    numForSale: typeof j.num_for_sale === 'number' ? j.num_for_sale : null,
+  };
+}
+
+/** One page (100 listings) of a seller's for-sale inventory, newest first. */
+export async function getInventoryPage(
+  client: DiscogsClient,
+  username: string,
+  page: number,
+  signal?: AbortSignal,
+  nowIso: string = new Date().toISOString(),
+): Promise<InventoryPage> {
+  const path =
+    `/users/${encodeURIComponent(username)}/inventory` +
+    `?status=For+Sale&per_page=100&page=${page}&sort=listed&sort_order=desc`;
+  return mapInventoryPage(await client.getJson<InventoryPageJson>(path, { signal }), username, nowIso);
+}
+
+/** GET /releases/{id}, raw (see releaseFromDiscogs for the Electronic + Vinyl check). */
+export function getRelease(client: DiscogsClient, id: number, signal?: AbortSignal): Promise<DiscogsReleaseJson> {
+  return client.getJson(`/releases/${id}`, { signal });
+}
+
+export interface MarketplaceListing {
+  id: number;
+  status: ListingStatus;
+  seller: string | null;
+  price: number | null;
+  currency: string | null;
+}
+
+interface MarketplaceJson {
+  id: number;
+  status?: string;
+  seller?: { username?: string };
+  price?: { value?: number; currency?: string };
+}
+
+/** GET /marketplace/listings/{id}. A 404 means the listing is gone: status 'removed'. */
+export async function getMarketplaceListing(
+  client: DiscogsClient,
+  id: number,
+  signal?: AbortSignal,
+): Promise<MarketplaceListing> {
+  try {
+    const j = await client.getJson<MarketplaceJson>(`/marketplace/listings/${id}`, { signal });
+    return {
+      id,
+      status: listingStatusFromDiscogs(j.status),
+      seller: j.seller?.username ?? null,
+      price: j.price?.value ?? null,
+      currency: j.price?.currency ?? null,
+    };
+  } catch (e) {
+    if (e instanceof DiscogsHttpError && e.status === 404) {
+      return { id, status: 'removed', seller: null, price: null, currency: null };
+    }
+    throw e;
+  }
+}
