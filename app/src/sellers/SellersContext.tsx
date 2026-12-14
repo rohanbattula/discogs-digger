@@ -20,9 +20,11 @@ const DataContext = createContext<DataValue | null>(null);
  * everything on the phone (FR-1.4).
  */
 export function SellersProvider({ children }: PropsWithChildren) {
-  const { state, client } = useAuth();
+  const { state, client, ready } = useAuth();
   const [store, setStore] = useState<ObservableStore | null>(null);
-  const signedOut = state.status === 'signedOut';
+  // Until the saved sign-in has been read, `signedOut` is only the reducer's
+  // starting value: clearing then would wipe a signed-in user's data.
+  const signedOut = ready && state.status === 'signedOut';
 
   useEffect(() => {
     let alive = true;
