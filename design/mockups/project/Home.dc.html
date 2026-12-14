@@ -64,10 +64,10 @@ a{color:#FF5B2E;text-decoration:none}
 </sc-for>
 
 <sc-if value="{{ noSellers }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 0; padding: 24px 20px; font-size: 15px; color: #A1A1AA">No sellers yet. Tap + to add one.</p>
+<p style="margin: 0; padding: 24px 20px; font-size: 15px; color: #A1A1AA">No sellers yet</p>
 </sc-if>
 
-<div style="padding: 26px 20px 4px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">Suggested from your Crate</h2></div>
+<div style="padding: 26px 20px 4px"><h2 style="margin: 0; font-size: 20px; font-weight: 700">From your Crate</h2></div>
 <div style="display: flex; align-items: center; gap: 12px; padding: 8px 12px 8px 20px; min-height: 76px">
 <span style="flex: none; width: 56px; height: 56px; border-radius: 50%; background: #3B5B8C; color: #F5F5F7; display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 700">NW</span>
 <span style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px">
@@ -170,7 +170,7 @@ class Component extends DCLogic {
       toggleEdit: () => this.setState({ edit: !s.edit, confirm: '' }),
       cancelRemove: () => this.setState({ confirm: '' }),
       notAdded: !s.added, added: s.added,
-      sugSub: s.added ? 'Added · syncing' : '99.2% · SE · from your Crate',
+      sugSub: s.added ? 'Added · syncing' : '99.2% · SE · in your Crate',
       sugColor: s.added ? '#FF5B2E' : '#A1A1AA',
       addSug: () => this.setState({ added: true }),
       cur, playing: s.playing, paused: !s.playing, prog: s.prog,

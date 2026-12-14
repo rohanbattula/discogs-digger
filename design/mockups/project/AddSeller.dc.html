@@ -41,7 +41,7 @@ a{color:#FF5B2E;text-decoration:none}
 <div style="display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 14px; color: #A1A1AA"><span style="flex: none; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #3A3A40; border-top-color: #FF5B2E; animation: spin 0.9s linear infinite"></span><span>{{ lookingTxt }}</span></div>
 </sc-if>
 <sc-if value="{{ isBad }}" hint-placeholder-val="{{ false }}">
-<p style="margin: 12px 0 0; font-size: 14px; line-height: 20px; color: #FF7A7A">That isn't a Discogs username, seller, shop or listing link.</p>
+<p style="margin: 12px 0 0; font-size: 14px; line-height: 20px; color: #FF7A7A">Not a Discogs username or link.</p>
 </sc-if>
 
 <sc-if value="{{ valid }}" hint-placeholder-val="{{ true }}">
@@ -53,11 +53,10 @@ a{color:#FF5B2E;text-decoration:none}
 <span style="font-size: 14px; line-height: 19px; color: #A1A1AA">{{ stats }}</span>
 </span>
 </div>
-<p style="margin: 12px 0 0; font-size: 13px; line-height: 18px; color: #8A8A93">We'll keep only electronic vinyl when we sync.</p>
 </div>
 </sc-if>
 
-<p style="margin: 24px 0 8px; font-size: 13px; font-weight: 500; color: #8A8A93">Try an example</p>
+<p style="margin: 24px 0 8px; font-size: 13px; font-weight: 500; color: #8A8A93">Sample inputs (review only)</p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px">
 <sc-for list="{{ examples }}" as="e" hint-placeholder-count="3">
 <button type="button" onClick="{{ e.fill }}" style="max-width: 100%; height: 44px; padding: 0 14px; border: 0; border-radius: 999px; cursor: pointer; background: #232327; color: #F5F5F7; font: 500 14px Inter, system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{ e.text }}</button>
@@ -105,10 +104,10 @@ class Component extends DCLogic {
     const EX = ['lowfreq_records', 'discogs.com/seller/northern_wax/profile', 'discogs.com/sell/item/2875531'];
     return {
       val: s.val, onVal: (e) => this.setVal(e.target.value),
-      looking, lookingTxt: 'Looking up the seller of listing ' + (p.id || '') + '…',
+      looking, lookingTxt: 'Finding seller…',
       isBad, valid, canAdd: valid, cantAdd: !valid,
       name, initials: name.slice(0, 2).toUpperCase(), avBg: COLS[h % COLS.length],
-      stats: ({ lowfreq_records: '99.6% · Berlin, DE · 5,120 for sale', northern_wax: '99.2% · Malmö, SE · 2,310 for sale', deepcuts_ams: '100% · Amsterdam, NL · 4,980 for sale' })[name] || 'Seller found · stats load after you add them',
+      stats: ({ lowfreq_records: '99.6% · Berlin, DE · 5,120 for sale', northern_wax: '99.2% · Malmö, SE · 2,310 for sale', deepcuts_ams: '100% · Amsterdam, NL · 4,980 for sale' })[name] || 'Seller found',
       borderColor: isBad ? '#FF7A7A' : '#2A2A2F',
       examples: EX.map(t => ({ text: t, fill: () => this.setVal(t) }))
     };

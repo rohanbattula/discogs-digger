@@ -35,7 +35,7 @@ a{color:#FF5B2E;text-decoration:none}
 </sc-if>
 <sc-if value="{{ confirmOut }}" hint-placeholder-val="{{ false }}">
 <div style="margin: 12px 16px 0; padding: 16px; border-radius: 12px; background: #232327">
-<p style="margin: 0; font-size: 16px; font-weight: 600; line-height: 22px">Sign out? This clears your tokens and cached sellers.</p>
+<p style="margin: 0; font-size: 16px; font-weight: 600; line-height: 22px">Sign out? Cached sellers are deleted.</p>
 <label style="display: flex; align-items: center; gap: 12px; min-height: 52px; margin-top: 4px; font-size: 15px; color: #F5F5F7; cursor: pointer"><input type="checkbox" checked="{{ alsoWeb }}" onChange="{{ toggleAlsoWeb }}" style="flex: none; width: 22px; height: 22px; margin: 0; accent-color: #FF5B2E">Also sign out of discogs.com in the in-app browser</label>
 <div style="display: flex; gap: 10px; margin-top: 8px">
 <button type="button" onClick="{{ cancelSignOut }}" style="flex: 1; height: 46px; border: 0; border-radius: 10px; cursor: pointer; background: #2C2C31; color: #F5F5F7; font: 600 16px Inter, system-ui, sans-serif">Cancel</button>
@@ -45,7 +45,7 @@ a{color:#FF5B2E;text-decoration:none}
 </sc-if>
 <sc-if value="{{ signedOut }}" hint-placeholder-val="{{ false }}">
 <div style="margin: 0 16px; border-radius: 12px; background: #18181B; padding: 14px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px">
-<span style="font-size: 15px; color: #A1A1AA">Signed out. Cached sellers cleared.</span>
+<span style="font-size: 15px; color: #A1A1AA">Signed out</span>
 <a href="SignIn.dc.html" style="flex: none; display: flex; align-items: center; height: 44px; font-size: 16px; font-weight: 600">Sign in</a>
 </div>
 </sc-if>
@@ -67,7 +67,6 @@ a{color:#FF5B2E;text-decoration:none}
 <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 0 8px 0 16px; border-top: 1px solid #2A2A2F"><span style="font-size: 17px">Keep screen awake while playing</span>
 <button type="button" onClick="{{ awakeSw.toggle }}" aria-pressed="{{ awakeSw.on }}" aria-label="Keep screen awake while playing" style="flex: none; width: 59px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; display: flex; align-items: center; justify-content: center"><span style="position: relative; width: 51px; height: 31px; border-radius: 999px; background: {{ awakeSw.bg }}; transition: background 0.18s ease"><span style="position: absolute; top: 2px; left: {{ awakeSw.kx }}px; width: 27px; height: 27px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.4); transition: left 0.18s ease"></span></span></button></div>
 </div>
-<p style="margin: 8px 36px 0; font-size: 13px; line-height: 18px; color: #8A8A93">Unplayable videos are always skipped.</p>
 
 <div style="padding: 24px 36px 8px; font-size: 13px; font-weight: 500; letter-spacing: 0.3px; text-transform: uppercase; color: #8A8A93">Buying</div>
 <div style="margin: 0 16px; border-radius: 12px; background: #18181B; overflow: hidden">

@@ -40,7 +40,7 @@ a{color:#FF5B2E;text-decoration:none}
 <div style="flex: none; display: flex; justify-content: center; padding-bottom: 8px">
 <span style="display: flex; align-items: center; gap: 8px; height: 28px; padding: 0 12px; border-radius: 999px; background: #232327; font-size: 13px; color: #F5F5F7">
 <span style="display: flex; align-items: flex-end; gap: 2px; height: 12px"><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out infinite"></span><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.2s infinite"></span><span style="width: 3px; height: 12px; background: #FF5B2E; transform-origin: bottom; animation: eq 0.8s ease-in-out 0.4s infinite"></span></span>
-Still playing · Atlas Drift
+Atlas Drift
 </span>
 </div>
 
@@ -94,7 +94,6 @@ Still playing · Atlas Drift
 </sc-for>
 </div>
 <div style="display: flex; justify-content: space-between; margin-top: 16px; font-size: 16px; font-weight: 700"><span>Subtotal</span><span>€38.00</span></div>
-<p style="margin: 6px 0 0; font-size: 14px; color: #55555E">Shipping is calculated at checkout.</p>
 <button type="button" style="margin-top: 18px; width: 100%; height: 46px; border: 0; border-radius: 6px; cursor: pointer; background: #2F2F36; color: #FFFFFF; font: 600 16px Inter, system-ui, sans-serif">Checkout</button>
 </div>
 </sc-if>
@@ -104,7 +103,7 @@ Still playing · Atlas Drift
 
 <div style="flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; padding: 0 16px; background: #18181B; border-top: 1px solid #2A2A2F; font-size: 13px; color: #A1A1AA; text-align: center">
 <sc-if value="{{ notSafari }}" hint-placeholder-val="{{ true }}"><span>Sign-in not working?</span><button type="button" onClick="{{ openSafari }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Open in Safari view</button></sc-if>
-<sc-if value="{{ safari }}" hint-placeholder-val="{{ false }}"><span>Opened in Safari view. Return here when done.</span><button type="button" onClick="{{ closeSafari }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Dismiss</button></sc-if>
+<sc-if value="{{ safari }}" hint-placeholder-val="{{ false }}"><span>Opened in Safari view</span><button type="button" onClick="{{ closeSafari }}" style="height: 44px; padding: 0 4px; border: 0; background: none; cursor: pointer; color: #FF5B2E; font: 600 13px Inter, system-ui, sans-serif">Dismiss</button></sc-if>
 </div>
 
 <div style="flex: none; height: 83px; box-sizing: border-box; padding-top: 6px; background: #18181B; border-top: 1px solid #2A2A2F; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">

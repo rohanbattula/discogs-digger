@@ -44,7 +44,6 @@ a{color:#FF5B2E;text-decoration:none}
 </div>
 <div style="margin-top: 10px; height: 6px; border-radius: 3px; background: #2C2C31; overflow: hidden"><div style="height: 6px; border-radius: 3px; background: #FF5B2E; width: {{ pct }}%; transition: width 0.4s ease"></div></div>
 <p style="margin: 10px 0 0; font-size: 14px; color: #A1A1AA">{{ countsLine }}</p>
-<p style="margin: 6px 0 0; font-size: 13px; line-height: 18px; color: #8A8A93">{{ stepLine }}</p>
 <div style="margin-top: 12px">
 <sc-if value="{{ isRunning }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ cancel }}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer; background: #232327; color: #F5F5F7; font: 600 15px Inter, system-ui, sans-serif">Cancel</button></sc-if>
 <sc-if value="{{ isPaused }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ resume }}" style="height: 44px; padding: 0 18px; border-radius: 10px; border: 0; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 15px Inter, system-ui, sans-serif">Resume</button></sc-if>
@@ -52,7 +51,7 @@ a{color:#FF5B2E;text-decoration:none}
 </div>
 </div>
 
-<p style="margin: 18px 20px 6px; font-size: 13px; color: #8A8A93">Records appear as they sync. Details fill in after the catalog lookup.</p>
+<div style="height: 18px"></div>
 
 <sc-for list="{{ rows }}" as="r" hint-placeholder-count="8">
 <div>
@@ -159,10 +158,8 @@ class Component extends DCLogic {
     const isPaused = !s.running && !done;
     const limited = s.rate > 0;
     let headline = 'Syncing · page ' + s.page + ' of ' + this.TOTAL;
-    let stepLine = 'Catalog lookup… 4 newer than the Dec 1 dump: checking with Discogs';
-    if (limited && isRunning) stepLine = 'Waiting for Discogs to allow more requests…';
-    if (isPaused) { headline = 'Paused at page ' + s.page; stepLine = 'Sync stopped. Pages already fetched are kept.'; }
-    if (done) { headline = 'Synced · 412 electronic vinyl of 5,104 listings'; stepLine = 'Catalog lookup finished. Style tags are complete.'; }
+    if (isPaused) headline = 'Paused at page ' + s.page;
+    if (done) headline = 'Synced · 412 electronic vinyl of 5,104 listings';
     const rows = this.REC.map((r, i) => {
       const ta = 18 + (i - 2) * 3, tb = ta - 6;
       const a = done || s.page >= ta;
@@ -175,8 +172,8 @@ class Component extends DCLogic {
     });
     const pl = this.REC;
     return {
-      pct, headline, stepLine, rows, isRunning, isPaused, isDone: done,
-      countsLine: fmt(kept) + ' electronic vinyl kept · ' + fmt(dropped) + ' non-vinyl or non-electronic dropped',
+      pct, headline, rows, isRunning, isPaused, isDone: done,
+      countsLine: fmt(kept) + ' kept · ' + fmt(dropped) + ' skipped',
       bannerOn: s.banner && limited, rateLine: 'Discogs is rate-limiting. Resuming in ' + s.rate + 's',
       dismissBanner: () => this.setState({ banner: false }),
       cancel: () => this.setState({ running: false }),

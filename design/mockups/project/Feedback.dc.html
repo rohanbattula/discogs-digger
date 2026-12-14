@@ -52,7 +52,7 @@ a{color:#FF5B2E;text-decoration:none}
 <div style="font-size: 13px; line-height: 18px; color: #8A8A93; margin-bottom: 8px">Shown above a list when style data is missing for this seller.</div>
 <div role="status" style="display: flex; align-items: flex-start; gap: 10px; min-height: 48px; padding: 10px 14px; box-sizing: border-box; border-radius: 12px; background: #18181B; border: 1px solid #2A2A2F">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4DA3FF" stroke-width="2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 1px"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v5M12 8h.01"></path></svg>
-<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; color: #F5F5F7">Limited filtering: catalog unavailable, showing basic details</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; color: #F5F5F7">Limited filtering: catalog unavailable</span>
 </div>
 </div>
 
@@ -121,7 +121,7 @@ class Component extends DCLogic {
     super(p);
     this.TOASTS = [
       { k: 'skip', caption: 'A video cannot be embedded. Playback skips to the next one.', text: 'Skipped: video unavailable', icon: 'M5 4l10 8-10 8zM19 5v14', hasUndo: false },
-      { k: 'pass', caption: 'After Pass on a row or in Now Playing. Undo for 5 s.', text: 'Passed · hidden at all sellers', icon: 'M6 6l12 12M18 6 6 18', hasUndo: true },
+      { k: 'pass', caption: 'After Pass on a row or in Now Playing. Undo for 5 s.', text: 'Passed', icon: 'M6 6l12 12M18 6 6 18', hasUndo: true },
       { k: 'crate', caption: 'After Like. Like and Add to Crate are one action.', text: 'Added to Crate', icon: 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z', hasUndo: false }
     ];
     this.TAGS = [
@@ -160,7 +160,7 @@ class Component extends DCLogic {
       show: () => this.showToast(t.k), undo: () => this.hideToast(t.k)
     }));
     return {
-      rlText: s.rl > 0 ? 'Discogs is rate-limiting. Resuming in ' + s.rl + 's' : 'Discogs is ready. Resuming now',
+      rlText: s.rl > 0 ? 'Discogs is rate-limiting. Resuming in ' + s.rl + 's' : 'Resuming…',
       catText: s.cat > 0 ? 'Catalog lookup failed. Retrying in ' + s.cat + 's' : 'Catalog lookup failed. Retrying now…',
       rlShown: !s.rlHidden, rlHidden: s.rlHidden,
       dismissRl: () => this.setState({ rlHidden: true }),

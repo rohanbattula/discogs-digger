@@ -94,13 +94,11 @@ a{color:#FF5B2E;text-decoration:none}
 </div>
 </div>
 </sc-for>
-<p style="margin: 16px 20px 0; font-size: 13px; color: #8A8A93">Catalog from the Discogs data dump of Dec 1, 2026.</p>
 </sc-if>
 
 <sc-if value="{{ noResults }}" hint-placeholder-val="{{ false }}">
 <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 48px 32px; text-align: center">
 <p style="margin: 0; font-size: 17px; font-weight: 600">No results for "{{ q }}"</p>
-<p style="margin: 0; font-size: 14px; color: #A1A1AA">{{ noResultsHint }}</p>
 </div>
 </sc-if>
 </div>
@@ -193,7 +191,6 @@ class Component extends DCLogic {
       showCatalog: hasQ && !isS && cat.length > 0, catalog: cat,
       catalogCount: cat.length + ' Electronic vinyl ' + (cat.length === 1 ? 'release' : 'releases'),
       noResults: hasQ && ((isS && groups.length === 0) || (!isS && cat.length === 0)),
-      noResultsHint: isS ? 'Try the Catalog tab to search all Electronic vinyl.' : 'Try a different artist, title or label.',
       cur: this.MINI[s.cur], playing: s.playing, paused: !s.playing, prog: 34,
       playAria: s.playing ? 'Pause' : 'Play',
       togglePlay: () => this.setState({ playing: !s.playing }),

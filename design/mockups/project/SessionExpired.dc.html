@@ -28,7 +28,7 @@ a{color:#FF5B2E;text-decoration:none}
 <sc-if value="{{ showBanner }}" hint-placeholder-val="{{ false }}">
 <div role="status" style="display: flex; align-items: center; gap: 8px; min-height: 48px; margin: 4px 16px 4px; padding: 6px 4px 6px 14px; box-sizing: border-box; border-radius: 12px; background: #FFD24D; color: #1F1800">
 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 2 21h20zM12 10v5M12 18h.01"></path></svg>
-<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 500">Signed out · syncing and wantlist are paused</span>
+<span style="flex: 1; min-width: 0; font-size: 14px; line-height: 19px; font-weight: 500">Signed out</span>
 <button type="button" onClick="{{ signIn }}" style="flex: none; height: 44px; padding: 0 12px; border: 0; background: none; cursor: pointer; color: #1F1800; font: 700 14px Inter, system-ui, sans-serif; text-decoration: underline">Sign in</button>
 </div>
 </sc-if>
@@ -61,7 +61,7 @@ a{color:#FF5B2E;text-decoration:none}
 <sc-if value="{{ isIdle }}" hint-placeholder-val="{{ true }}">
 <span style="width: 56px; height: 56px; border-radius: 50%; background: #232327; color: #FF5B2E; display: flex; align-items: center; justify-content: center"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15" r="4"></circle><path d="M10.8 12.2 20 3M16 7l3 3M14 9l2 2"></path></svg></span>
 <h2 style="margin: 16px 0 0; font-size: 22px; font-weight: 700; letter-spacing: -0.3px">Sign in again</h2>
-<p style="margin: 8px 0 0; font-size: 15px; line-height: 21px; color: #A1A1AA">Your Discogs session expired. You'll come back right here, with your filters and queue.</p>
+<p style="margin: 8px 0 0; font-size: 15px; line-height: 21px; color: #A1A1AA">Your Discogs session expired.</p>
 <button type="button" onClick="{{ signIn }}" style="width: 100%; height: 48px; margin-top: 20px; border: 0; border-radius: 12px; cursor: pointer; background: #FF5B2E; color: #160803; font: 600 16px Inter, system-ui, sans-serif">Sign in with Discogs</button>
 <button type="button" onClick="{{ notNow }}" style="width: 100%; height: 48px; margin-top: 4px; border: 0; background: none; cursor: pointer; color: #A1A1AA; font: 500 16px Inter, system-ui, sans-serif">Not now</button>
 </sc-if>
@@ -69,7 +69,6 @@ a{color:#FF5B2E;text-decoration:none}
 <div role="status" style="display: flex; flex-direction: column; align-items: center; padding-top: 8px">
 <span style="width: 40px; height: 40px; border-radius: 50%; border: 3px solid #3A3A40; border-top-color: #FF5B2E; animation: spin 0.9s linear infinite"></span>
 <p style="margin: 18px 0 0; font-size: 17px; font-weight: 600">Waiting for discogs.com…</p>
-<p style="margin: 6px 0 0; font-size: 14px; color: #A1A1AA">Approve access in the sign-in window.</p>
 </div>
 <button type="button" onClick="{{ cancel }}" style="width: 100%; height: 48px; margin-top: 16px; border: 0; background: none; cursor: pointer; color: #A1A1AA; font: 500 16px Inter, system-ui, sans-serif">Cancel</button>
 </sc-if>

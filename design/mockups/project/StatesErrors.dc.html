@@ -128,10 +128,10 @@ class Component extends DCLogic {
     super(p);
     this.MODES = [['offline', 'Offline'], ['notfound', 'Not found'], ['nomatch', 'No matches'], ['noev', 'No electronic vinyl'], ['inline', 'Inline errors']];
     this.M = {
-      offline: { title: "You're offline", body: 'Nothing is cached for this seller yet. Connect to sync it.', primary: 'Retry', bg: '#FF5B2E', fg: '#160803', glyph: '', okText: 'Back online. Syncing lowfreq_records…', okHref: 'SellerSyncing.dc.html', okLabel: 'View sync' },
+      offline: { title: "You're offline", body: 'Nothing cached for this seller yet.', primary: 'Retry', bg: '#FF5B2E', fg: '#160803', glyph: '', okText: 'Syncing lowfreq_records…', okHref: 'SellerSyncing.dc.html', okLabel: 'View sync' },
       notfound: { title: 'No seller called lowfreqrecords', body: 'Check the spelling or paste their shop link.', primary: 'Retry', bg: '#FF5B2E', fg: '#160803', glyph: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4M9 9l4 4M13 9l-4 4', okText: 'Found lowfreq_records.', okHref: 'Main.dc.html', okLabel: 'Open dig' },
-      nomatch: { title: 'No records match these filters', body: 'Try removing a filter or two.', primary: 'Clear filters', bg: '#232327', fg: '#FF5B2E', glyph: 'M4 5h16l-6 8v6l-4-2v-4z', okText: 'Showing all 1,284 records.', okHref: 'Main.dc.html', okLabel: 'Open dig' },
-      noev: { title: 'This seller has no electronic vinyl', body: 'We checked 812 listings. None are Electronic on vinyl.', primary: 'Remove seller', bg: '#232327', fg: '#FF7A7A', glyph: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', okText: 'Seller removed.', okHref: 'Home.dc.html', okLabel: 'Back to Home' }
+      nomatch: { title: 'No records match these filters', body: '', primary: 'Clear filters', bg: '#232327', fg: '#FF5B2E', glyph: 'M4 5h16l-6 8v6l-4-2v-4z', okText: 'Showing all 1,284 records.', okHref: 'Main.dc.html', okLabel: 'Open dig' },
+      noev: { title: 'This seller has no electronic vinyl', body: 'None of its 812 listings are electronic vinyl.', primary: 'Remove seller', bg: '#232327', fg: '#FF7A7A', glyph: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 10a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', okText: 'Seller removed.', okHref: 'Home.dc.html', okLabel: 'Back to Home' }
     };
     this.REC = [
       { id: 1, t: 'Subsurface EP', a: 'Halden Rue', m: 'Morrow Tone · MT-014 · 2003 · 12" EP', p: '€14.00', u: '≈ $15.12', c: 'VG+ / Gen', sl: '#1F3A5F', lb: '#E8E2D0', tags: ['Dub Techno', 'Minimal'] },
