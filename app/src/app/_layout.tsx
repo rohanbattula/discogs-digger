@@ -8,10 +8,21 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../auth/AuthContext';
 import { ExpiredModal } from '../components/ExpiredModal';
+import { PlayerHost, PlayerProvider } from '../player';
 import { SellersProvider } from '../sellers/SellersContext';
 import { colors } from '../theme/tokens';
 
 SplashScreen.preventAutoHideAsync();
+
+// Now Playing and Queue are cards that slide up, not native modals, so the
+// persistent player (mounted after the Stack) can sit over them.
+const SHEET = {
+  presentation: 'card',
+  animation: 'slide_from_bottom',
+  gestureEnabled: true,
+  gestureDirection: 'vertical',
+  fullScreenGestureEnabled: true,
+} as const;
 
 function Routes() {
   const { state, ready } = useAuth();
@@ -28,11 +39,14 @@ function Routes() {
       <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         <Stack.Protected guard={hasSession}>
           <Stack.Screen name="(tabs)" />
+          <Stack.Screen name="now-playing" options={SHEET} />
+          <Stack.Screen name="queue" options={SHEET} />
         </Stack.Protected>
         <Stack.Protected guard={!hasSession}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
       </Stack>
+      <PlayerHost />
       <ExpiredModal />
     </>
   );
@@ -46,8 +60,10 @@ export default function RootLayout() {
         <QueryClientProvider client={queryClient}>
           <AuthProvider>
             <SellersProvider>
-              <StatusBar style="light" />
-              <Routes />
+              <PlayerProvider>
+                <StatusBar style="light" />
+                <Routes />
+              </PlayerProvider>
             </SellersProvider>
           </AuthProvider>
         </QueryClientProvider>
