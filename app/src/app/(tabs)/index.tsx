@@ -136,7 +136,7 @@ export default function Home() {
                 borderBottomColor: colors.hairline,
               }}
             >
-              <SellerAvatar username={s.username} url={null} />
+              <SellerAvatar username={s.username} />
               <View style={{ flex: 1 }}>
                 <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
                   {s.username}

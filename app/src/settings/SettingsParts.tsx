@@ -21,15 +21,18 @@ export function Row({ label, children, last, testID }: { label: string; children
       style={{
         minHeight: 52,
         flexDirection: 'row',
+        // At large text sizes the control drops under its label instead of squeezing it.
+        flexWrap: 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
         paddingHorizontal: spacing.lg,
-        gap: spacing.md,
+        paddingVertical: spacing.sm,
+        columnGap: spacing.md,
         borderBottomWidth: last ? 0 : 1,
         borderBottomColor: colors.hairline,
       }}
     >
-      <Text style={[type.body, { color: colors.text, flexShrink: 1 }]}>{label}</Text>
+      <Text style={[type.body, { color: colors.text, flexShrink: 1, flexGrow: 1 }]}>{label}</Text>
       {children}
     </View>
   );
@@ -80,7 +83,7 @@ export function Stepper({
     <Row label={label} last={last} testID={testID}>
       <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value, text: `${value}${unit}` }} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <StepButton label="−" accessibilityLabel={`Decrease ${label}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
-        <Text style={[type.body, { color: colors.text, minWidth: 56, textAlign: 'center' }]}>
+        <Text maxFontSizeMultiplier={1.3} style={[type.body, { color: colors.text, minWidth: 56, textAlign: 'center' }]}>
           {value}
           {unit}
         </Text>
@@ -92,7 +95,7 @@ export function Stepper({
 
 export function Segmented<T extends string>({ options, value, onChange, testID }: { options: readonly T[]; value: T; onChange: (v: T) => void; testID?: string }) {
   return (
-    <View style={{ flexDirection: 'row', backgroundColor: colors.raised, borderRadius: radii.button, padding: 2 }}>
+    <View style={{ flexDirection: 'row', flexShrink: 0, backgroundColor: colors.raised, borderRadius: radii.button, padding: 2 }}>
       {options.map((o) => {
         const on = o === value;
         return (
@@ -105,13 +108,16 @@ export function Segmented<T extends string>({ options, value, onChange, testID }
             style={{
               minWidth: 56,
               minHeight: layout.minTouch - 4,
+              paddingHorizontal: spacing.md,
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radii.button - 2,
               backgroundColor: on ? '#3A3A40' : 'transparent',
             }}
           >
-            <Text style={[type.secondary, { color: on ? colors.text : colors.secondary, fontWeight: '600' }]}>{o}</Text>
+            <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[type.secondary, { color: on ? colors.text : colors.secondary, fontWeight: '600' }]}>
+              {o}
+            </Text>
           </Pressable>
         );
       })}

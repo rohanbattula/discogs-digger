@@ -45,9 +45,9 @@ function sizeOf(dir: Directory): number {
   return total;
 }
 
-/** Bytes the app keeps on the phone: its database and the image cache. */
+/** Bytes in the cache folder (mostly images): what "Clear images" can free. The catalog database isn't counted. */
 export function cacheBytes(): number {
-  return sizeOf(new Directory(Paths.document, 'SQLite')) + sizeOf(Paths.cache);
+  return sizeOf(Paths.cache);
 }
 
 /** Settings' Data section: the catalog dump date and the cache size, re-read on demand. */

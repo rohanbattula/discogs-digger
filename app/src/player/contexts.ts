@@ -35,6 +35,8 @@ export interface VideoFrame {
 /** Stable: the functions never change, so command-only components don't re-render. */
 export interface PlayerActions {
   playQueue(items: QueueItem[], options?: PlayOptions): void;
+  /** Adds items to the end of the queue that is playing (no-op when nothing is queued). */
+  appendQueue(items: QueueItem[]): void;
   /** All videos of one listing, in order. */
   playListing(listing: Listing): void;
   /** One listing's videos, starting at the given video. */
@@ -73,6 +75,7 @@ const missing = () => {
 
 export const PlayerActionsContext = createContext<PlayerActions>({
   playQueue: missing,
+  appendQueue: missing,
   playListing: missing,
   playVideo: missing,
   play: missing,

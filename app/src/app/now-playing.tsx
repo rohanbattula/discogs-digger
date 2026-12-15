@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useIsFocused, useNavigation, useRouter } from 'expo-router';
-import { useCallback, useEffect, useRef } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFx } from '../fx';
@@ -115,21 +115,39 @@ export default function NowPlaying() {
     };
   }, [navigation, measure, setFrame]);
 
-  // Nothing left to show: back out.
+  // Nothing left to show: back out (or go home when this was the first screen).
   useEffect(() => {
-    if (!current && router.canGoBack()) router.back();
+    if (current) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
   }, [current, router]);
+
+  // Drag down on the header to dismiss.
+  const backRef = useRef(() => router.back());
+  useEffect(() => {
+    backRef.current = () => router.back();
+  });
+  // Handlers run on touch; they read refs only then.
+  // eslint-disable-next-line react-hooks/refs
+  const [pan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 60) backRef.current();
+      },
+    }),
+  );
 
   if (!current) return <View style={styles.root} />;
 
-  const placeholder = loading && !videoMode;
-  const source = state.source && state.source !== current.seller ? state.source : null;
+  const spinning = loading && playing;
+  const source = state.source ?? current.seller;
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.md }]}>
       <ArtworkBackdrop thumb={current.thumb} />
       <View style={styles.grab} />
-      <View style={styles.header}>
+      <View style={styles.header} {...pan.panHandlers}>
         <Pressable
           onPress={() => router.back()}
           style={styles.icon}
@@ -141,13 +159,8 @@ export default function NowPlaying() {
         </Pressable>
         <View style={styles.headerText}>
           <Text style={styles.from} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-            Playing from {current.seller}
+            Playing from {source}
           </Text>
-          {source ? (
-            <Text style={styles.fromName} numberOfLines={1} maxFontSizeMultiplier={1.3}>
-              {source}
-            </Text>
-          ) : null}
         </View>
         <View style={styles.icon} />
       </View>
@@ -164,9 +177,9 @@ export default function NowPlaying() {
               accessibilityLabel="Show YouTube video"
               style={styles.artBox}
             >
-              {placeholder || !current.thumb ? (
+              {!current.thumb ? (
                 <View style={styles.artEmpty}>
-                  {!placeholder ? <Ionicons name="disc-outline" size={72} color={colors.tertiary} /> : null}
+                  <Ionicons name="disc-outline" size={72} color={colors.tertiary} />
                 </View>
               ) : (
                 <Image source={current.thumb} style={StyleSheet.absoluteFill} contentFit="cover" />
@@ -177,28 +190,20 @@ export default function NowPlaying() {
       </View>
 
       <View style={styles.text}>
-        {placeholder ? (
-          <>
-            <View style={[styles.ph, { width: 220, height: 22 }]} />
-            <View style={[styles.ph, { width: 260, height: 16, marginTop: 8 }]} />
-            <View style={[styles.ph, { width: 200, height: 13, marginTop: 8 }]} />
-          </>
-        ) : (
-          <>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.trackLine}>
-              {current.video.title}
-            </Text>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.artistLine}>
-              {current.artist} — {current.title}
-            </Text>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.meta}>
-              {releaseLine(listing)}
-            </Text>
-            <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.meta}>
-              {sellerLine(current, fx.currency, fx.rates)}
-            </Text>
-          </>
-        )}
+        <>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.trackLine}>
+            {current.video.title}
+          </Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.artistLine}>
+            {current.artist} — {current.title}
+          </Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.meta}>
+            {releaseLine(listing)}
+          </Text>
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.meta}>
+            {sellerLine(current, fx.currency, fx.rates)}
+          </Text>
+        </>
       </View>
 
       <ScrubBar trackLabel={`${current.trackIndex + 1} of ${current.trackCount}`} enabled={focused} />
@@ -209,10 +214,10 @@ export default function NowPlaying() {
           onPress={a.toggle}
           testID="now-playing-toggle"
           accessibilityRole="button"
-          accessibilityLabel={loading ? 'Loading' : playing ? 'Pause' : 'Play'}
+          accessibilityLabel={playing ? 'Pause' : 'Play'}
           style={styles.playBtn}
         >
-          {loading ? (
+          {spinning ? (
             <ActivityIndicator color={colors.bg} />
           ) : (
             <Ionicons name={playing ? 'pause' : 'play'} size={30} color={colors.bg} />
@@ -308,7 +313,6 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
   headerText: { flex: 1, alignItems: 'center' },
   from: { ...type.caption, color: colors.secondary },
-  fromName: { ...type.caption, fontWeight: '600', color: colors.text },
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   artBox: { flex: 1, borderRadius: radii.gridArt, overflow: 'hidden' },
   artEmpty: { flex: 1, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
@@ -316,7 +320,6 @@ const styles = StyleSheet.create({
   trackLine: { fontSize: 20, lineHeight: 26, fontWeight: '600', color: colors.text },
   artistLine: { ...type.body, color: colors.text, opacity: 0.8 },
   meta: { ...type.caption, color: colors.secondary, marginTop: 2 },
-  ph: { borderRadius: 4, backgroundColor: colors.raised },
   transport: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: spacing.sm },
   control: { width: 76, alignItems: 'center', minHeight: 64 },
   controlLabel: { ...type.caption, color: colors.secondary, marginTop: 2 },

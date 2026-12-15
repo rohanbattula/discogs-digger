@@ -1,6 +1,8 @@
 import { Image } from 'expo-image';
 import { Alert, Switch, Text, View } from 'react-native';
 
+import app from '../../../app.json';
+
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import { ScreenShell } from '../../components/ScreenShell';
@@ -10,10 +12,9 @@ import { useDataInfo } from '../../settings/dataInfo';
 import { useSettings } from '../../settings/SettingsProvider';
 import { CURRENCIES } from '../../settings/settings';
 import { Row, Section, Segmented, Stepper } from '../../settings/SettingsParts';
+import { SellerAvatar } from '../../sellers/SellerAvatar';
 import { colors, spacing, type } from '../../theme/tokens';
-
-export const ATTRIBUTION =
-  "This application uses Discogs' API but is not affiliated with, sponsored or endorsed by Discogs. 'Discogs' is a trademark of Zink Media, LLC.";
+import { useToast } from '../../ui';
 
 function Toggle({ label, value, onChange, last, testID }: { label: string; value: boolean; onChange: (v: boolean) => void; last?: boolean; testID: string }) {
   return (
@@ -40,11 +41,14 @@ export default function Settings() {
   const { currency, setCurrency } = useFx();
   const username = (state.status === 'signedOut' ? '' : state.username) ?? '';
   const expired = state.status === 'expired';
+  const toast = useToast();
 
   /** Empties the image cache; the catalog and sellers stay. */
   const clearImages = () => {
     void Image.clearDiskCache()
       .then(() => Image.clearMemoryCache())
+      .then(() => toast.show('Cache cleared'))
+      .catch(() => toast.show('Couldn\'t clear images'))
       .finally(data.refresh);
   };
 
@@ -57,8 +61,16 @@ export default function Settings() {
   return (
     <ScreenShell title="Settings">
       <Section title="Account">
-        <Row label={username || 'Discogs account'} last />
-        <View style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm, alignItems: 'flex-start' }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', padding: spacing.lg, gap: spacing.md }}>
+          <SellerAvatar username={username || '?'} url={null} size={48} />
+          <View style={{ flex: 1, minWidth: 120 }}>
+            <Text numberOfLines={1} style={[type.body, { color: colors.text, fontWeight: '600' }]}>
+              {username || 'Discogs account'}
+            </Text>
+            <Text style={[type.secondary, { color: expired ? colors.warning : colors.secondary }]}>
+              {expired ? 'Session expired' : 'Signed in with Discogs'}
+            </Text>
+          </View>
           {expired && (
             <View testID="settings-sign-in-again">
               <Button label="Sign in again" variant="plain" onPress={() => void signIn()} />
@@ -68,6 +80,18 @@ export default function Settings() {
             <Button label="Sign out" variant="plain" onPress={confirmSignOut} />
           </View>
         </View>
+      </Section>
+
+      <Section title="Preferences">
+        <Row label="Currency">
+          <Segmented
+            options={CURRENCIES}
+            value={(CURRENCIES as readonly string[]).includes(currency) ? (currency as (typeof CURRENCIES)[number]) : 'USD'}
+            testID="settings-currency"
+            onChange={(c) => void setCurrency(c).catch(() => {})}
+          />
+        </Row>
+        <Toggle testID="settings-show-passed" label="Show passed records" value={settings.showPassed} onChange={(showPassed) => update({ showPassed })} last />
       </Section>
 
       <Section title="Playback">
@@ -95,18 +119,6 @@ export default function Settings() {
         <Toggle testID="settings-keep-awake" label="Keep screen awake while playing" value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} last />
       </Section>
 
-      <Section title="Preferences">
-        <Row label="Currency">
-          <Segmented
-            options={CURRENCIES}
-            value={(CURRENCIES as readonly string[]).includes(currency) ? (currency as (typeof CURRENCIES)[number]) : 'USD'}
-            testID="settings-currency"
-            onChange={(c) => void setCurrency(c).catch(() => {})}
-          />
-        </Row>
-        <Toggle testID="settings-show-passed" label="Show passed records" value={settings.showPassed} onChange={(showPassed) => update({ showPassed })} last />
-      </Section>
-
       <Section title="Buying">
         <Row label="Open listings in" last>
           <Segmented
@@ -121,7 +133,7 @@ export default function Settings() {
       <Section title="Data">
         <Row label="Catalog">
           <Text testID="settings-catalog-date" style={[type.body, { color: colors.secondary }]}>
-            {data.dumpDate ?? 'Not loaded'}
+            {data.dumpDate ? `Discogs dump of ${data.dumpDate}` : 'Not loaded'}
           </Text>
         </Row>
         <Row label="Cached" last>
@@ -144,7 +156,8 @@ export default function Settings() {
 
       <Section title="About">
         <View style={{ padding: spacing.lg }}>
-          <Text style={[type.secondary, { color: colors.secondary }]}>{ATTRIBUTION}</Text>
+          <Text style={[type.secondary, { color: colors.secondary }]}>This application uses Discogs&apos; API but is not affiliated with, sponsored or endorsed by Discogs. &apos;Discogs&apos; is a trademark of Zink Media, LLC.</Text>
+          <Text style={[type.secondary, { color: colors.tertiary, marginTop: spacing.xs }]}>Version {app.expo.version}</Text>
         </View>
       </Section>
     </ScreenShell>

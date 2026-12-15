@@ -1,5 +1,6 @@
+import type React from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -17,11 +18,12 @@ type Lookup =
   | { state: 'empty' }
   | { state: 'loading' }
   | { state: 'invalid' }
-  | { state: 'notFound'; username: string }
+  | { state: 'notFound'; username: string; listing?: boolean }
   | { state: 'failed'; offline: boolean }
   | { state: 'found'; profile: SellerProfile };
 
-const LOOKUP_DELAY_MS = 400;
+// Long enough that a name still being typed isn't looked up half-finished.
+const LOOKUP_DELAY_MS = 800;
 
 /** FR-2.1: a username or Discogs link, a profile preview, then Add. */
 export default function AddSeller() {
@@ -31,6 +33,7 @@ export default function AddSeller() {
   const { sellers, addSeller } = useSellers();
   const params = useLocalSearchParams<{ username?: string }>();
   const [text, setText] = useState(params.username ?? '');
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<{ text: string; attempt: number; lookup: Lookup } | null>(null);
 
@@ -55,10 +58,12 @@ export default function AddSeller() {
       try {
         if (parsed.kind === 'listing') {
           const l = await getMarketplaceListing(client, parsed.id, ac.signal);
-          if (!l.seller) return done({ state: 'notFound', username: String(parsed.id) });
+          if (!l.seller) return done({ state: 'notFound', username: String(parsed.id), listing: true });
           username = l.seller;
         }
-        done({ state: 'found', profile: await getUserProfile(client, username, ac.signal) });
+        const profile = await getUserProfile(client, username, ac.signal);
+        // Discogs answers for names that aren't sellers with an empty profile; there is nothing to add.
+        done(profile.numForSale === 0 && !profile.rating ? { state: 'notFound', username } : { state: 'found', profile });
       } catch (e) {
         done(
           e instanceof DiscogsHttpError && e.status === 404
@@ -86,7 +91,9 @@ export default function AddSeller() {
     lookup.state === 'invalid'
       ? 'Not a Discogs username or link.'
       : lookup.state === 'notFound'
-        ? `No Discogs user named ${lookup.username}.`
+        ? lookup.listing
+          ? "Couldn't find that listing."
+          : `No Discogs user named ${lookup.username}.`
         : lookup.state === 'failed'
           ? lookup.offline
             ? "You're offline."
@@ -109,13 +116,15 @@ export default function AddSeller() {
 
       <TextInput
         testID="add-seller-input"
+        ref={input}
         autoFocus
         autoCapitalize="none"
         autoCorrect={false}
         accessibilityLabel="Username or Discogs link"
         placeholder="Username or Discogs link"
         placeholderTextColor={colors.tertiary}
-        value={text}
+        // Uncontrolled: a controlled value re-renders on every key and drops characters when typing fast.
+        defaultValue={params.username ?? ''}
         onChangeText={setText}
         onSubmitEditing={submit}
         returnKeyType="done"
@@ -128,6 +137,8 @@ export default function AddSeller() {
             borderRadius: radii.button,
             backgroundColor: colors.raised,
             color: colors.text,
+            borderWidth: 1,
+            borderColor: lookup.state === 'invalid' || lookup.state === 'notFound' ? colors.error : 'transparent',
           },
         ]}
       />
@@ -142,6 +153,11 @@ export default function AddSeller() {
         <Text testID="add-seller-message" style={[type.secondary, { color: colors.error, marginTop: spacing.md }]}>
           {message}
         </Text>
+      ) : null}
+      {lookup.state === 'notFound' ? (
+        <View testID="add-seller-edit" style={{ alignSelf: 'flex-start' }}>
+          <Button variant="plain" label="Edit seller" onPress={() => input.current?.focus()} />
+        </View>
       ) : null}
       {lookup.state === 'failed' ? (
         <View testID="add-seller-retry" style={{ alignSelf: 'flex-start' }}>
@@ -161,7 +177,7 @@ export default function AddSeller() {
             backgroundColor: colors.surface,
           }}
         >
-          <SellerAvatar username={found.username} url={found.avatarUrl} size={52} />
+          <SellerAvatar username={found.username} size={52} />
           <View style={{ flex: 1 }}>
             <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
               {found.username}

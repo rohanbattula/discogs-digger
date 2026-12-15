@@ -121,7 +121,7 @@ export default function Search() {
             {h.artist}
           </Text>
           <Text style={[type.caption, { color: colors.tertiary }]}>
-            {h.copies.length} {h.copies.length === 1 ? 'copy' : 'copies'} at your sellers
+            {h.copies.length} at your sellers · from {formatConverted(h.copies[0].price, h.copies[0].currency, currency, rates)}
           </Text>
         </View>
       </Pressable>
@@ -141,7 +141,7 @@ export default function Search() {
   if (!searching) {
     empty =
       recent.length === 0 ? (
-        <EmptyState message={loaded && sellerCount === 0 ? 'No sellers yet' : 'Search your sellers'} />
+        <EmptyState message={loaded && sellerCount === 0 ? 'No sellers yet' : 'No recent searches'} />
       ) : (
         <View>
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

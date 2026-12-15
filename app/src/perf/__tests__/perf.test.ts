@@ -40,12 +40,15 @@ describe('PerfLog', () => {
       ['ok', 40],
     ]);
   });
-  it('notifies subscribers with a new array identity', () => {
+  it('notifies subscribers with a new array identity, after the call returns', async () => {
     const log = new PerfLog(clock().now);
     const seen = jest.fn();
     log.subscribe(seen);
     const before = log.getEntries();
     log.record('a', 1);
+    log.record('b', 2);
+    expect(seen).not.toHaveBeenCalled(); // never inside a render
+    await Promise.resolve();
     expect(seen).toHaveBeenCalledTimes(1);
     expect(log.getEntries()).not.toBe(before);
   });
