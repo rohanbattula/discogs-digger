@@ -91,7 +91,7 @@ export function HomeSellerRow({ seller: s, stale, now, onOpen, onTogglePin, onRe
           borderBottomColor: colors.hairline,
         }}
       >
-        <SellerAvatar username={s.username} url={s.avatarUrl} />
+        <SellerAvatar username={s.username} />
         <View style={{ flex: 1 }}>
           <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
             {s.pinned ? '• ' : ''}
