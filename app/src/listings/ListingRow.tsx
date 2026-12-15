@@ -139,6 +139,7 @@ function ListRow(p: ListingRowProps) {
       renderRightActions={() => <SwipeAction label="Pass" color={colors.raised} textColor={colors.text} align="right" />}
     >
       <Pressable
+        testID={`listing-row-${l.id}`}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
         accessibilityActions={[
@@ -202,6 +203,7 @@ function GridCell(p: ListingRowProps) {
   const isNew = isNewSince(l.firstSeenAt, p.lastVisitAt);
   return (
     <Pressable
+      testID={`listing-cell-${l.id}`}
       accessibilityRole="button"
       accessibilityLabel={`${l.artist}, ${l.title}, ${prices.own}`}
       accessibilityActions={[

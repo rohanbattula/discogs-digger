@@ -1,6 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -23,14 +22,36 @@ import { heardReleaseIdsFor } from '../../listings/format';
 import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
 import type { Listing } from '../../model/types';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { listingsToQueue, usePlayerActions, usePlayerState } from '../../player';
-import { useCrate, useDigs, useHeard, usePassed, useSeller, useSellerListings, useSync, useVisit } from '../../sellers/hooks';
+import { listingsToQueue, useCurrentListingId, useMiniPlayerInset, usePlayerActions, usePlayerState } from '../../player';
+import {
+  useCrate,
+  useDigs,
+  useEnsureReleases,
+  useHeard,
+  usePassed,
+  useSeller,
+  useSellerListings,
+  useSync,
+  useVisit,
+} from '../../sellers/hooks';
+import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { EmptyState, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
+
+/** Play and Shuffle make sure about this many results have their videos before queuing. */
+const PLAY_FIRST = 20;
+const VIEWABILITY = { itemVisiblePercentThreshold: 30, minimumViewTime: 150 } as const;
+
+/** Skim on or off for what plays next (Main.dc.html). Its own component so play state changes re-render only this. */
+function SkimToggle() {
+  const { skim } = usePlayerState();
+  const { setSkim } = usePlayerActions();
+  return <ToolbarButton label="Skim" testID="seller-skim" selected={skim} onPress={() => setSkim(!skim)} />;
+}
 
 export default function SellerScreen() {
   useRenderTiming('Seller');
@@ -53,7 +74,10 @@ export default function SellerScreen() {
   const digs = useDigs(username);
   const fx = useFx();
   const player = usePlayerActions();
-  const playerState = usePlayerState();
+  const playingId = useCurrentListingId();
+  const miniInset = useMiniPlayerInset();
+  const ensure = useEnsureReleases();
+  const { store } = useData();
 
   const [mode, setMode] = useState<Mode>('list');
   const [sheet, setSheet] = useState(false);
@@ -124,7 +148,6 @@ export default function SellerScreen() {
   );
   const onLike = useCallback((l: Listing) => {
     const { crate: c } = latest.current;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (c.has(l.id)) void c.remove(l.id);
     else void c.add(l);
   }, []);
@@ -134,8 +157,27 @@ export default function SellerScreen() {
     t.show('Passed', { action: { label: 'Undo', onPress: () => void p.unpass(l.releaseId) } });
   }, []);
 
-  const playResults = (shuffle: boolean) => {
-    const items = listingsToQueue(results);
+  // Rows on screen ask for their release details when the catalog couldn't fill them (NFR-12).
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: { item?: Listing }[] }) => {
+      const ids = viewableItems.flatMap((v) => (v.item && !v.item.release ? [v.item.id] : []));
+      if (ids.length > 0) void ensure(ids, 'visible').catch(() => {});
+    },
+    [ensure],
+  );
+
+  const playResults = async (shuffle: boolean) => {
+    let items = listingsToQueue(results);
+    if (items.length < PLAY_FIRST) {
+      // Few playable records so far: fill in the first results, then queue what resolved.
+      const head = results.slice(0, PLAY_FIRST);
+      const missing = head.filter((l) => !l.release).map((l) => l.id);
+      if (missing.length > 0) {
+        await ensure(missing, 'play').catch(() => {});
+        const fresh = await store.getListings(head.map((l) => l.id));
+        items = listingsToQueue(results.map((l) => fresh.get(l.id) ?? l));
+      }
+    }
     if (items.length === 0) {
       toast.show('Nothing to play in these results');
       return;
@@ -159,7 +201,6 @@ export default function SellerScreen() {
   const noElectronic = loaded && !syncing && listings.length === 0 && seller?.lastSyncedAt != null;
   const noMatch = listings.length > 0 && results.length === 0;
 
-  const playingId = playerState.current?.listingId ?? null;
   const columns = mode === 'grid' ? 2 : 1;
   const cellWidth = Math.floor((width - spacing.xl * 2 - GRID_GAP) / 2);
 
@@ -186,6 +227,7 @@ export default function SellerScreen() {
         </Text>
         <SortMenu sortKey={filters.sortKey} sortDir={filters.sortDir} onChange={(key, dir) => dispatch({ type: 'setSort', key, dir })} />
         <Pressable
+          testID="seller-view-toggle"
           accessibilityRole="button"
           accessibilityLabel={mode === 'list' ? 'Show as grid' : 'Show as list'}
           onPress={() => setMode(mode === 'list' ? 'grid' : 'list')}
@@ -195,8 +237,9 @@ export default function SellerScreen() {
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm }}>
-        <ToolbarButton label="Play" primary onPress={() => playResults(false)} />
-        <ToolbarButton label="Shuffle" onPress={() => playResults(true)} />
+        <ToolbarButton label="Play" testID="seller-play" primary onPress={() => void playResults(false)} />
+        <ToolbarButton label="Shuffle" testID="seller-shuffle" onPress={() => void playResults(true)} />
+        <SkimToggle />
       </View>
     </View>
   ) : null;
@@ -258,7 +301,9 @@ export default function SellerScreen() {
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: layout.miniPlayerHeight + 40 }}
+          contentContainerStyle={{ paddingBottom: miniInset + insets.bottom + spacing.xxl }}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY}
         />
       ) : (
         <EmptyState message="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
