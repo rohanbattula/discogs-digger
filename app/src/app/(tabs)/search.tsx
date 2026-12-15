@@ -53,7 +53,7 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const miniInset = useMiniPlayerInset();
   const { y, onScroll } = useCollapsingTitle();
-  const { store } = useData();
+  const { store, filler } = useData();
   const { currency, rates } = useFx();
   const buy = useBuy();
   const prefetch = usePrefetchRelease();
@@ -61,6 +61,11 @@ export default function Search() {
   const { settings } = useSettings();
   const passed = usePassed();
   const heard = useHeard();
+  // Listings synced before the catalog was loaded lack their label and year: fill them in from it.
+  const lacking = useMemo(() => [...new Set(index.filter((e) => !e.listing.release).map((e) => e.listing.seller))].sort().join('|'), [index]);
+  useEffect(() => {
+    for (const u of lacking.split('|')) if (u) void filler.resolveFromCatalog(u);
+  }, [lacking, filler]);
   const [text, setText] = useState('');
   const input = useRef<React.ComponentRef<typeof TextInput>>(null);
   // The field is uncontrolled (a controlled value drops characters typed right after focus), so set it through the ref.
@@ -106,6 +111,7 @@ export default function Search() {
   const searching = text.trim().length >= MIN_QUERY;
   const showSkeleton = useDelayedFlag(150, searching && !loaded);
 
+  const detailed = (h: ReleaseHit) => h.copies.find((c) => c.release) ?? h.copies[0];
   const renderHit = ({ item: h }: { item: ReleaseHit }) => (
     <View style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
       <Pressable
@@ -126,9 +132,9 @@ export default function Search() {
           <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
             {h.artist}
           </Text>
-          {!!metaLine(h.copies[0]) && (
+          {!!metaLine(detailed(h)) && (
             <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary }]}>
-              {metaLine(h.copies[0])}
+              {metaLine(detailed(h))}
             </Text>
           )}
           <Text style={[type.caption, { color: colors.tertiary }]}>

@@ -35,6 +35,7 @@ import {
   usePassed,
   useSeller,
   useSellerListings,
+  useLookupsBusy,
   useSync,
   useVisit,
 } from '../../sellers/hooks';
@@ -42,7 +43,7 @@ import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { CompactTitle, useCollapsingTitle } from '../../ui/CollapsingTitle';
-import { EmptyState, FullScreenError, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
+import { EmptyState, FullScreenError, UpdatingNote, useBanner, useBannerInset, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
@@ -69,6 +70,7 @@ export default function SellerScreen() {
   const { client } = useAuth();
   const queryClient = useQueryClient();
   const banner = useBanner();
+  const bannerInset = useBannerInset();
   const toast = useToast();
 
   const seller = useSeller(username);
@@ -87,7 +89,8 @@ export default function SellerScreen() {
   const miniInset = useMiniPlayerInset();
   const { y, onScroll } = useCollapsingTitle();
   const ensure = useEnsureReleases();
-  const { store } = useData();
+  const { store, filler } = useData();
+  const lookupsBusy = useLookupsBusy();
 
   // Swipe actions never stay open across screens: close the open row when this screen loses focus.
   useFocusEffect(useCallback(() => closeOpenRow, []));
@@ -110,6 +113,8 @@ export default function SellerScreen() {
 
   // Open from the cache, refresh in the background when it is over 24h old (FR-3.6).
   useEffect(() => {
+    // A seller synced before the catalog was loaded gets its release details from it right away.
+    if (seller) void filler.resolveFromCatalog(seller.username);
     if (seller) refreshIfStale(seller);
     // Only on opening: later seller updates come from the sync itself.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -168,7 +173,8 @@ export default function SellerScreen() {
   // while some listing still lacks its release details: once the fallback has filled them in it is moot.
   const capped = seller?.capped ?? false;
   const anyMissingRelease = useMemo(() => listings.some((l) => !l.release), [listings]);
-  const limited = (seller?.limitedFiltering ?? false) && anyMissingRelease;
+  // Only while lookups are actually running: releases the catalog doesn't have wait on Discogs for as long as they stay off screen.
+  const limited = anyMissingRelease && lookupsBusy;
   useEffect(() => {
     const cappedId = `capped:${username}`;
     const limitedId = `limited:${username}`;
@@ -371,7 +377,7 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.md, justifyContent: 'center' }}>
+      <View style={{ paddingHorizontal: spacing.md, justifyContent: 'center', marginBottom: bannerInset }}>
         <View testID="seller-back" style={{ alignSelf: 'flex-start' }}>
           <Button variant="plain" label="Home" onPress={() => router.back()} />
         </View>

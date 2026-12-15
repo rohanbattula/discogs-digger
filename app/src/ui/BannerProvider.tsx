@@ -30,6 +30,7 @@ interface BannerValue {
 }
 
 const BannerContext = createContext<BannerValue | null>(null);
+const InsetContext = createContext(0);
 
 function BannerRow({ spec, onDismiss }: { spec: BannerSpec; onDismiss: () => void }) {
   const [now, setNow] = useState(() => Date.now());
@@ -55,7 +56,9 @@ function BannerRow({ spec, onDismiss }: { spec: BannerSpec; onDismiss: () => voi
         borderColor: colors.hairline,
       }}
     >
-      <Text style={[type.secondary, { flex: 1, color: colors.text }]}>{text}</Text>
+      <Text numberOfLines={1} style={[type.secondary, { flex: 1, color: colors.text }]}>
+        {text}
+      </Text>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel="Dismiss"
@@ -85,22 +88,27 @@ export function BannerProvider({ children }: PropsWithChildren) {
     setBanners((cur) => (cur.some((b) => b.id === spec.id) ? cur.map((b) => (b.id === spec.id ? spec : b)) : [...cur, spec]));
   }, []);
   const dismiss = useCallback((id: string) => setBanners((cur) => cur.filter((b) => b.id !== id)), []);
+  // One banner at a time, oldest first: the next one appears once this is dismissed or gone.
+  const current = banners[0];
+  const inset = current && !hidden ? layout.minTouch + spacing.sm : 0;
   const value = useMemo(() => ({ show, dismiss }), [show, dismiss]);
 
   return (
     <BannerContext.Provider value={value}>
-      {children}
-      {banners.length > 0 && !hidden && (
+      <InsetContext.Provider value={inset}>{children}</InsetContext.Provider>
+      {current && !hidden && (
         <View
           pointerEvents="box-none"
           style={{ position: 'absolute', top: insets.top + layout.minTouch + spacing.sm, left: spacing.lg, right: spacing.lg, gap: spacing.sm }}
         >
-          {banners.map((b) => (
-            <BannerRow key={`${b.id}:${b.resumeAt ?? ''}`} spec={b} onDismiss={() => {
-                closed.current.add(keyOf(b));
-                dismiss(b.id);
-              }} />
-          ))}
+          <BannerRow
+            key={`${current.id}:${current.resumeAt ?? ''}`}
+            spec={current}
+            onDismiss={() => {
+              closed.current.add(keyOf(current));
+              dismiss(current.id);
+            }}
+          />
         </View>
       )}
     </BannerContext.Provider>
@@ -111,4 +119,9 @@ export function useBanner(): BannerValue {
   const v = useContext(BannerContext);
   if (!v) throw new Error('useBanner must be used inside BannerProvider');
   return v;
+}
+
+/** Space a screen should leave under its back row so the showing banner covers nothing; 0 when none shows. */
+export function useBannerInset(): number {
+  return useContext(InsetContext);
 }

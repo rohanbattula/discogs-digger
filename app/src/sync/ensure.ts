@@ -1,6 +1,8 @@
 import type { Store } from '../db/store';
 import { AbortError, AuthExpiredError } from '../discogs/queue';
 import type { Listing, ReleaseInfo } from '../model/types';
+import type { ReleaseRow } from '../supabase/client';
+import { releaseFromRow } from './mapping';
 
 export type EnsurePriority = 'visible' | 'play';
 
@@ -17,7 +19,15 @@ export interface FillerDeps {
   /** GET /releases/{id} mapped; null unless Electronic and Vinyl. `styleNames` filters the styles kept. */
   fetchRelease(id: number, signal: AbortSignal, priority: number, styleNames?: ReadonlySet<string>): Promise<ReleaseInfo | null>;
   /** The dump date for the release cache and the Electronic style names; may throw. */
-  loadMeta(): Promise<{ dumpDate: string; styleNames: ReadonlySet<string> }>;
+  loadMeta(): Promise<{
+    dumpDate: string;
+    styleNames: ReadonlySet<string>;
+    /** With `styles`, lets the catalog pass decide which releases are known; without them it is skipped. */
+    maxReleaseId?: number;
+    styles?: ReadonlyMap<number, string>;
+  }>;
+  /** Supabase get_releases; throws when unreachable. */
+  getReleases?(ids: number[]): Promise<Map<number, ReleaseRow>>;
   now(): number;
 }
 
@@ -44,7 +54,70 @@ export class ReleaseFiller {
   private meta: { at: number; value: Awaited<ReturnType<FillerDeps['loadMeta']>> } | null = null;
   private metaLoading: Promise<Awaited<ReturnType<FillerDeps['loadMeta']>> | null> | null = null;
 
+  private catalogRuns = 0;
+  private listeners = new Set<() => void>();
+
   constructor(private readonly deps: FillerDeps) {}
+
+  /** Lookups in flight (catalog passes and Discogs fetches); the "Styles still loading" banner shows only while this is true. */
+  isBusy(): boolean {
+    return this.catalogRuns > 0 || this.flights.size > 0;
+  }
+
+  subscribe(fn: () => void): () => void {
+    this.listeners.add(fn);
+    return () => void this.listeners.delete(fn);
+  }
+
+  private notify() {
+    for (const fn of this.listeners) fn();
+  }
+
+  /**
+   * Fills in the seller's listings that lack release details from the catalog in one batched pass, so a
+   * seller synced before the catalog was loaded doesn't wait for a refresh. Releases the catalog doesn't
+   * have are dropped when they are older than the dump (excluded styles) and left to the Discogs fallback
+   * when newer. Never rejects; does nothing if the catalog can't be reached.
+   */
+  async resolveFromCatalog(username: string): Promise<void> {
+    const { store, getReleases } = this.deps;
+    if (!getReleases) return;
+    this.catalogRuns++;
+    this.notify();
+    try {
+      const pending = await store.listingsWithoutRelease(username);
+      if (pending.length === 0) return;
+      const meta = await this.loadMeta();
+      if (!meta?.styles || meta.maxReleaseId === undefined) return;
+      const ids = [...new Set(pending.map((l) => l.releaseId))];
+      const cached = await store.getCachedReleases(ids, meta.dumpDate);
+      const missing = ids.filter((id) => !cached.has(id));
+      const rows = missing.length ? await getReleases(missing) : new Map<number, ReleaseRow>();
+      const fresh: ReleaseInfo[] = [];
+      const keep: Listing[] = [];
+      const gone: number[] = [];
+      for (const l of pending) {
+        let info = cached.get(l.releaseId) ?? fresh.find((f) => f.id === l.releaseId);
+        const row = rows.get(l.releaseId);
+        if (!info && row) {
+          info = releaseFromRow(row, meta.styles);
+          fresh.push(info);
+        }
+        if (info) keep.push({ ...l, release: info });
+        else if (l.releaseId <= meta.maxReleaseId) gone.push(l.id);
+      }
+      if (keep.length) await store.upsertListings(keep);
+      if (gone.length) await store.deleteListings(gone);
+      if (fresh.length) await store.putCachedReleases(fresh, meta.dumpDate);
+      const left = (await store.listingsWithoutRelease(username)).length;
+      await store.updateSeller(username, { itemCount: await store.countListings(username), limitedFiltering: left > 0 });
+    } catch {
+      // The Discogs fallback for visible rows still works.
+    } finally {
+      this.catalogRuns--;
+      this.notify();
+    }
+  }
 
   /**
    * Settles when the listings' releases have been looked up (success or
@@ -117,10 +190,14 @@ export class ReleaseFiller {
           if (!(e instanceof AuthExpiredError)) this.failedAt.set(releaseId, this.deps.now());
         }
       } finally {
-        if (this.flights.get(releaseId) === flight) this.flights.delete(releaseId);
+        if (this.flights.get(releaseId) === flight) {
+          this.flights.delete(releaseId);
+          this.notify();
+        }
       }
     })();
     this.flights.set(releaseId, flight);
+    this.notify();
     return flight;
   }
 
