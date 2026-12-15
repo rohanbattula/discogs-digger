@@ -33,11 +33,12 @@ export function createAppReleaseFiller(store: Store, client: DiscogsClient): Rel
   return new ReleaseFiller({
     store,
     now: Date.now,
+    getReleases,
     fetchRelease: async (id, signal, priority, styleNames) =>
       releaseFromDiscogs(await getRelease(client, id, signal, priority), styleNames),
     loadMeta: async () => {
       const meta = await loadSyncMeta(store, { fetchDumpMeta: () => fetchDumpMeta(), fetchStyles: () => fetchStyles() });
-      return { dumpDate: meta.dumpDate, styleNames: new Set(meta.styles.values()) };
+      return { dumpDate: meta.dumpDate, styleNames: new Set(meta.styles.values()), maxReleaseId: meta.maxReleaseId, styles: meta.styles };
     },
   });
 }

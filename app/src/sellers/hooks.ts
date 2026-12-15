@@ -339,3 +339,12 @@ export function useEnsureReleases(): (listingIds: number[], priority?: EnsurePri
   useEffect(() => () => filler.release(caller), [filler, caller]);
   return useCallback((listingIds, priority = 'visible') => filler.ensure(listingIds, priority, caller), [filler, caller]);
 }
+
+/** True while release lookups (catalog or Discogs) are in flight. */
+export function useLookupsBusy(): boolean {
+  const { filler } = useData();
+  return useSyncExternalStore(
+    (cb) => filler.subscribe(cb),
+    () => filler.isBusy(),
+  );
+}
