@@ -5,6 +5,7 @@ import type { SellerProfile } from '../discogs/client';
 import type { Listing, Seller, SyncProgress } from '../model/types';
 import type { SyncMode } from '../sync/engine';
 import { isStale } from '../sync/engine';
+import type { EnsurePriority } from '../sync/ensure';
 import { useData } from './SellersContext';
 
 const DEBOUNCE_MS = 150;
@@ -281,15 +282,20 @@ export function useVisit(username: string): { lastVisit: string | null; ready: b
   return state;
 }
 
-export type EnsurePriority = 'visible' | 'play';
+export type { EnsurePriority } from '../sync/ensure';
 
 /**
  * NFR-12: fills in release details (styles, label, videos) from Discogs for
  * listings that have none, for example while the catalog lookup is
  * unavailable. Screens call it with the listings they show ('visible') or are
- * about to play ('play'); the promise settles when those lookups finish.
- * Wave 3 contract: the sync worker implements it; until then it does nothing.
+ * about to play ('play'); the promise settles when those lookups finish and
+ * never rejects. Rows fill in live as the store notifies. A new 'visible'
+ * call from the same screen drops its earlier requests for rows that are no
+ * longer in view.
  */
 export function useEnsureReleases(): (listingIds: number[], priority?: EnsurePriority) => Promise<void> {
-  return useCallback(async () => {}, []);
+  const { filler } = useData();
+  const [caller] = useState(() => ({}));
+  useEffect(() => () => filler.release(caller), [filler, caller]);
+  return useCallback((listingIds, priority = 'visible') => filler.ensure(listingIds, priority, caller), [filler, caller]);
 }

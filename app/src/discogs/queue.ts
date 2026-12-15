@@ -59,6 +59,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   body?: string;
   signal?: AbortSignal;
+  /** Higher goes first among waiting jobs (default 0; background sync). Equal priorities stay in order. */
+  priority?: number;
 }
 
 interface Job {
@@ -119,7 +121,10 @@ export class DiscogsQueue {
         };
         signal.addEventListener('abort', job.onAbort, { once: true });
       }
-      this.pending.push(job);
+      const priority = opts.priority ?? 0;
+      const at = this.pending.findIndex((j) => (j.opts.priority ?? 0) < priority);
+      if (at < 0) this.pending.push(job);
+      else this.pending.splice(at, 0, job);
       this.pump();
     });
   }
@@ -147,7 +152,8 @@ export class DiscogsQueue {
 
       let res: ResponseLike | null = null;
       try {
-        res = await this.fetchFn(job.url, { ...job.opts, signal });
+        const { method, headers, body } = job.opts;
+        res = await this.fetchFn(job.url, { method, headers, body, signal });
       } catch (e) {
         if (signal?.aborted) throw new AbortError();
         if (attempt >= this.maxRetries) throw e;

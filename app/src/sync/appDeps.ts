@@ -2,6 +2,7 @@ import type { Store } from '../db/store';
 import { DiscogsClient, getInventoryPage, getRelease } from '../discogs/client';
 import { fetchDumpMeta, fetchStyles, getReleases } from '../supabase/client';
 import type { SyncDeps } from './engine';
+import { ReleaseFiller } from './ensure';
 import { releaseFromDiscogs } from './mapping';
 import { loadSyncMeta } from './meta';
 
@@ -22,4 +23,18 @@ export function createAppSyncDeps(store: Store, client: DiscogsClient): SyncDeps
       return meta;
     },
   };
+}
+
+/** NFR-12: fills in release details from Discogs for listings the catalog couldn't. */
+export function createAppReleaseFiller(store: Store, client: DiscogsClient): ReleaseFiller {
+  return new ReleaseFiller({
+    store,
+    now: Date.now,
+    fetchRelease: async (id, signal, priority, styleNames) =>
+      releaseFromDiscogs(await getRelease(client, id, signal, priority), styleNames),
+    loadMeta: async () => {
+      const meta = await loadSyncMeta(store, { fetchDumpMeta: () => fetchDumpMeta(), fetchStyles: () => fetchStyles() });
+      return { dumpDate: meta.dumpDate, styleNames: new Set(meta.styles.values()) };
+    },
+  });
 }
