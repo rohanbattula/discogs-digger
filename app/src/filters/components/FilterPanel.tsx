@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 
 import { currencySymbol } from '../../fx/rates';
@@ -24,6 +24,8 @@ interface Props {
   onDone: () => void;
   /** Shown only when given; the Dig name dialog belongs to the caller. */
   onSaveDig?: () => void;
+  /** Under the title, e.g. the seller's name. */
+  subtitle?: string;
 }
 
 const MEDIA_OPTIONS: { label: string; value: Grade | null }[] = [
@@ -68,7 +70,20 @@ function AmountInput({
   integer?: boolean;
   testID?: string;
 }) {
-  const [text, setText] = useState(value === null ? '' : String(value));
+  // Uncontrolled: a controlled value re-renders on every key and drops characters typed right after focus.
+  // The filter follows each key; a change from outside (a decade pill, Reset) is written into the field.
+  const [shown, setShown] = useState({ epoch: 0, text: value === null ? '' : String(value) });
+  const typed = useRef(shown.text);
+  useEffect(() => {
+    if (parse(typed.current) === value) return;
+    typed.current = value === null ? '' : String(value);
+    setShown((s) => ({ epoch: s.epoch + 1, text: typed.current }));
+  }, [value, parse]);
+  const change = (t: string) => {
+    typed.current = t;
+    const v = parse(t);
+    if (v !== value) onCommit(v);
+  };
   return (
     <View
       style={{
@@ -84,15 +99,14 @@ function AmountInput({
     >
       <Text style={[type.secondary, { color: colors.tertiary }]}>{label}</Text>
       <TextInput
+        key={shown.epoch}
         testID={testID}
         accessibilityLabel={label}
         keyboardType={integer ? 'number-pad' : 'decimal-pad'}
-        value={text}
+        defaultValue={shown.text}
         placeholder={placeholder}
         placeholderTextColor={colors.tertiary}
-        onChangeText={setText}
-        onEndEditing={() => onCommit(parse(text))}
-        onSubmitEditing={() => onCommit(parse(text))}
+        onChangeText={change}
         style={[type.body, { flex: 1, minHeight: layout.minTouch, padding: 0, color: colors.text }]}
       />
     </View>
@@ -100,8 +114,9 @@ function AmountInput({
 }
 
 /** The contents of the filter sheet (FilterPanel.dc.html). The caller supplies the sheet itself. */
-export function FilterPanel({ filters: f, facets, dispatch, resultCount, currency, onDone, onSaveDig }: Props) {
+export function FilterPanel({ filters: f, facets, dispatch, resultCount, currency, onDone, onSaveDig, subtitle }: Props) {
   const [labelText, setLabelText] = useState('');
+  const labelInput = useRef<ComponentRef<typeof TextInput>>(null);
   const sym = currencySymbol(currency).trim();
   const decades = decadesIn(facets.yearSpan);
   const [moreLabels, setMoreLabels] = useState(false);
@@ -114,6 +129,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
     const v = name.trim();
     if (v && !f.labels.some((l) => l.toLowerCase() === v.toLowerCase())) dispatch({ type: 'toggleLabel', value: v });
     setLabelText('');
+    labelInput.current?.clear();
   };
 
   const decadeOn = (d: number) => f.yearMin === d && f.yearMax === d + 9;
@@ -138,9 +154,16 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
         >
           <Text style={[type.body, { color: colors.accent, fontWeight: '500', fontSize: 17 }]}>Reset</Text>
         </Pressable>
-        <Text accessibilityRole="header" style={[type.rowTitle, { color: colors.text, fontSize: 17 }]}>
-          Filters
-        </Text>
+        <View style={{ alignItems: 'center', flexShrink: 1 }}>
+          <Text accessibilityRole="header" style={[type.rowTitle, { color: colors.text, fontSize: 17 }]}>
+            Filters
+          </Text>
+          {subtitle ? (
+            <Text numberOfLines={1} style={[type.caption, { color: colors.secondary }]}>
+              {subtitle}
+            </Text>
+          ) : null}
+        </View>
         <Pressable
           testID="filter-done"
           accessibilityRole="button"
@@ -195,7 +218,6 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
         <View style={{ flexDirection: 'row', gap: 10 }}>
           <AmountInput
             testID="filter-price-min"
-            key={`min-${f.priceMin}`}
             label={`Min ${sym}`}
             placeholder="0"
             value={f.priceMin}
@@ -203,7 +225,6 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
           />
           <AmountInput
             testID="filter-price-max"
-            key={`max-${f.priceMax}`}
             label={`Max ${sym}`}
             placeholder="Any"
             value={f.priceMax}
@@ -237,7 +258,6 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
             <View style={{ flexDirection: 'row', gap: 10, marginTop: decades.length > 0 ? 10 : 0 }}>
               <AmountInput
                 testID="filter-year-min"
-                key={`ymin-${f.yearMin}`}
                 label="From"
                 placeholder={facets.yearSpan ? String(facets.yearSpan.min) : 'Any'}
                 value={f.yearMin}
@@ -247,7 +267,6 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
               />
               <AmountInput
                 testID="filter-year-max"
-                key={`ymax-${f.yearMax}`}
                 label="To"
                 placeholder={facets.yearSpan ? String(facets.yearSpan.max) : 'Any'}
                 value={f.yearMax}
@@ -284,10 +303,10 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
             </Pressable>
           ))}
           <TextInput
+            ref={labelInput}
             accessibilityLabel="Add a label"
             placeholder="Add label"
             placeholderTextColor={colors.tertiary}
-            value={labelText}
             onChangeText={setLabelText}
             onSubmitEditing={() => addLabel(labelText)}
             returnKeyType="done"
@@ -377,7 +396,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
           }}
         >
           <Text style={[type.rowTitle, { fontSize: 17, color: colors.onAccent }]}>
-            {resultCount === 1 ? 'Show 1 record' : `Show ${resultCount} records`}
+            {resultCount === 1 ? 'Show 1 record' : `Show ${resultCount.toLocaleString('en-US')} records`}
           </Text>
         </Pressable>
       </View>

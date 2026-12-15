@@ -154,7 +154,6 @@ export function FacetPills({
           accessibilityLabel={`Search ${name}s`}
           placeholder={`Search ${values.length} ${name}s`}
           placeholderTextColor={colors.tertiary}
-          value={text}
           onChangeText={setText}
           autoCapitalize="none"
           autoCorrect={false}

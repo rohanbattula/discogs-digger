@@ -15,10 +15,12 @@ interface Props {
   onClose: () => void;
   /** Saves the current filters under a name. */
   onSaveDig: (name: string) => void;
+  /** Shown under the panel title: the seller's name. */
+  subtitle?: string;
 }
 
 /** The filter panel as a sheet, with the Save as Dig name prompt (FR-4.5). */
-export function FilterSheet({ visible, filters, facets, dispatch, resultCount, currency, onClose, onSaveDig }: Props) {
+export function FilterSheet({ visible, filters, facets, dispatch, resultCount, currency, onClose, onSaveDig, subtitle }: Props) {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
 
@@ -44,6 +46,7 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
         currency={currency}
         onDone={onClose}
         onSaveDig={startSave}
+        subtitle={subtitle}
       />
       {naming ? (
         <View
@@ -65,7 +68,7 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
             <TextInput
               accessibilityLabel="Dig name"
               autoFocus
-              value={name}
+              defaultValue={name}
               onChangeText={setName}
               onSubmitEditing={save}
               returnKeyType="done"
