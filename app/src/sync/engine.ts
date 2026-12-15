@@ -71,6 +71,8 @@ interface Cursor {
   pages: number | null;
   total: number | null;
   newest: string | null;
+  /** Skipped so far, so Resume carries the count on. */
+  dropped?: number;
 }
 
 function parseCursor(v: string | null): Cursor | null {
@@ -254,6 +256,8 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       r.newest = newestRaw ? headOf(newestRaw) : null;
       progress.pagesTotal = pages;
       progress.pagesDone = firstPage - 1;
+      progress.dropped = resume.dropped ?? 0;
+      progress.kept = await store.countListings(username);
       for (const id of await store.listingIdsBySeller(username)) r.seen.add(id);
       if (pages !== null && firstPage > pages) return r;
     }
@@ -296,9 +300,12 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       await processPage(batch, storedHere);
       progress.pagesDone++;
       // FR-2.2: the seller's count grows with the sync, not only at the end.
-      await store.updateSeller(username, { itemCount: await store.countListings(username) });
+      const storedCount = await store.countListings(username);
+      await store.updateSeller(username, { itemCount: storedCount });
+      // A full pass keeps what is in the list, so the count can't drift from it (listings can repeat across pages).
+      if (full) progress.kept = storedCount;
       if (saveCursor && page < p.pages) {
-        const cursor: Cursor = { next: page + 1, pages, total: r.total, newest: newestRaw };
+        const cursor: Cursor = { next: page + 1, pages, total: r.total, newest: newestRaw, dropped: progress.dropped };
         await store.setKv(cursorKey(username), JSON.stringify(cursor));
       }
       emit();
