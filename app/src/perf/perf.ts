@@ -46,6 +46,16 @@ export class PerfLog {
     }
   }
 
+  /** Times a synchronous call and records it. */
+  timeSync<T>(name: string, kind: PerfEntry['kind'], fn: () => T): T {
+    const start = this.now();
+    try {
+      return fn();
+    } finally {
+      this.record(name, Math.round(this.now() - start), kind);
+    }
+  }
+
   /** Newest first. The array identity changes only when an entry is added. */
   getEntries = (): readonly PerfEntry[] => this.entries;
 

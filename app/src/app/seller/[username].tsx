@@ -1,4 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
+import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -152,10 +153,11 @@ export default function SellerScreen() {
   }, [capped, limited, username, banner]);
 
   // Latest state for the stable row callbacks.
-  const latest = useRef({ crate, passed, toast, listings });
+  const latest = useRef({ crate, passed, toast, listings, results: [] as Listing[] });
   useEffect(() => {
-    latest.current = { crate, passed, toast, listings };
+    latest.current = { crate, passed, toast, listings, results };
   });
+  const prefetched = useRef(new Set<string>());
 
   const onPress = useCallback(
     (l: Listing) => router.push({ pathname: '/release/[id]', params: { id: String(l.releaseId) } }),
@@ -180,9 +182,18 @@ export default function SellerScreen() {
 
   // Rows on screen ask for their release details when the catalog couldn't fill them (NFR-12).
   const onViewableItemsChanged = useCallback(
-    ({ viewableItems }: { viewableItems: { item?: Listing }[] }) => {
+    ({ viewableItems }: { viewableItems: { item?: Listing; index?: number | null }[] }) => {
       const ids = viewableItems.flatMap((v) => (v.item && !v.item.release ? [v.item.id] : []));
       if (ids.length > 0) void ensure(ids, 'visible').catch(() => {});
+      // Thumbnails for the next screenful, so scrolling finds them loaded (NFR-8.2).
+      const last = Math.max(-1, ...viewableItems.map((v) => v.index ?? -1));
+      if (last >= 0) {
+        const urls = latest.current.results
+          .slice(last + 1, last + 1 + viewableItems.length)
+          .flatMap((l) => (l.thumb && !prefetched.current.has(l.thumb) ? [l.thumb] : []));
+        urls.forEach((u) => prefetched.current.add(u));
+        if (urls.length > 0) void Image.prefetch(urls);
+      }
     },
     [ensure],
   );

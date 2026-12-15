@@ -22,6 +22,7 @@ import { EmptyState } from '../../ui/EmptyState';
 import { RowSkeletons } from '../../ui/RowSkeleton';
 import { useDelayedFlag } from '../../ui/useDelayedFlag';
 import { useBuy } from '../../browser/useBuy';
+import { usePrefetchRelease } from '../../ui/usePrefetchRelease';
 import { InlineError } from '../../ui/InlineError';
 import { useToast } from '../../ui/ToastProvider';
 
@@ -42,6 +43,7 @@ export default function Crate() {
   const { currency, rates } = useFx();
   const actions = usePlayerActions();
   const buy = useBuy();
+  const prefetch = usePrefetchRelease();
   const toast = useToast();
   const [view, setView] = useState<(typeof VIEWS)[number]>('By seller');
   const { found: status, failed: failedChecks, retry: retryChecks } = useCrateStatus(items, true);
@@ -162,6 +164,7 @@ export default function Crate() {
             status={(status.get(r.item.listingId) ?? r.item.listing.status) === 'removed' ? 'Removed' : 'Sold'}
             currency={currency}
             rates={rates}
+            onPressIn={() => prefetch(r.item.listing.releaseId)}
             onOpen={() => router.push({ pathname: '/release/[id]', params: { id: String(r.item.listing.releaseId) } })}
             onBuy={() => buy(r.item.listingId)}
             onRemove={() => removeItem(r.item)}

@@ -58,6 +58,7 @@ export function CrateRow({
   currency,
   rates,
   showSeller,
+  onPressIn,
   onOpen,
   onBuy,
   onRemove,
@@ -70,6 +71,7 @@ export function CrateRow({
   currency: string;
   rates: FxRates | null;
   showSeller: boolean;
+  onPressIn?: () => void;
   onOpen: () => void;
   onBuy: () => void;
   onRemove: () => void;
@@ -83,6 +85,7 @@ export function CrateRow({
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${l.artist}, ${l.title}`}
+        onPressIn={onPressIn}
         onPress={onOpen}
         style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: unavailable || heard ? 0.5 : 1 }}
       >

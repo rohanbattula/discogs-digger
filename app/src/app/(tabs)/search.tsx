@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,7 @@ import { addRecent, MIN_QUERY, parseRecent, RECENT_KEY, searchIndex, type Releas
 import { useStockIndex } from '../../search/useStockIndex';
 import { colors, layout, radii, spacing, type } from '../../theme/tokens';
 import { EmptyState } from '../../ui/EmptyState';
+import { usePrefetchRelease } from '../../ui/usePrefetchRelease';
 import { RowSkeletons } from '../../ui/RowSkeleton';
 import { useDelayedFlag } from '../../ui/useDelayedFlag';
 
@@ -55,6 +56,7 @@ export default function Search() {
   const { store } = useData();
   const { currency, rates } = useFx();
   const buy = useBuy();
+  const prefetch = usePrefetchRelease();
   const { index, sellerCount, loaded } = useStockIndex();
   const { settings } = useSettings();
   const passed = usePassed();
@@ -80,9 +82,11 @@ export default function Search() {
     () => heardReleaseIdsFor(visibleIndex.map((e) => e.listing), heard.listingIds),
     [visibleIndex, heard.listingIds],
   );
+  // Typing stays smooth: the index scan runs at lower priority than the text field (NFR-10).
+  const deferredQuery = useDeferredValue(query);
   const result = useMemo(
-    () => searchIndex(visibleIndex, query, (l) => convert(l.price, l.currency, currency, rates) ?? l.price),
-    [visibleIndex, query, currency, rates],
+    () => searchIndex(visibleIndex, deferredQuery, (l) => convert(l.price, l.currency, currency, rates) ?? l.price),
+    [visibleIndex, deferredQuery, currency, rates],
   );
 
   const saveRecent = useCallback(
@@ -101,6 +105,7 @@ export default function Search() {
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`${h.artist}, ${h.title}`}
+        onPressIn={() => prefetch(h.releaseId)}
         onPress={() => {
           remember();
           router.push({ pathname: '/release/[id]', params: { id: String(h.releaseId) } });
