@@ -25,11 +25,22 @@ describe('parseSettings', () => {
       skimSeconds: 20,
       showPassed: false,
       perfOverlay: false,
+      skimByDefault: false,
+      keepAwake: true,
+      openListingsIn: 'builtin',
     });
   });
   it('keeps valid stored values', () => {
-    const s = parseSettings(JSON.stringify({ skimStartPercent: 50, skimSeconds: 30, showPassed: true, perfOverlay: true }));
-    expect(s).toEqual({ skimStartPercent: 50, skimSeconds: 30, showPassed: true, perfOverlay: true });
+    const stored = {
+      skimStartPercent: 50,
+      skimSeconds: 30,
+      showPassed: true,
+      perfOverlay: true,
+      skimByDefault: true,
+      keepAwake: false,
+      openListingsIn: 'safari',
+    };
+    expect(parseSettings(JSON.stringify(stored))).toEqual(stored);
   });
   it('falls back per field on bad values and clamps numbers', () => {
     const s = parseSettings(JSON.stringify({ skimStartPercent: 500, skimSeconds: 'x', showPassed: 1 }));
