@@ -65,24 +65,15 @@ export function MiniPlayerSlot() {
             testID="mini-player-open"
           >
             <View style={styles.art}>
-              {loading || !current.thumb ? null : <Image source={current.thumb} style={StyleSheet.absoluteFill} />}
+              {!current.thumb ? null : <Image source={current.thumb} style={StyleSheet.absoluteFill} />}
             </View>
             <View style={styles.text}>
-              {loading ? (
-                <>
-                  <View style={[styles.ph, { width: 120, height: 14 }]} />
-                  <View style={[styles.ph, { width: 160, height: 12, marginTop: 5 }]} />
-                </>
-              ) : (
-                <>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.track}>
-                    {current.video.title}
-                  </Text>
-                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.sub}>
-                    {current.artist} · {current.title}
-                  </Text>
-                </>
-              )}
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.track}>
+                {current.video.title}
+              </Text>
+              <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.sub}>
+                {current.artist} · {current.title}
+              </Text>
             </View>
           </Pressable>
         </View>
@@ -93,7 +84,7 @@ export function MiniPlayerSlot() {
           accessibilityLabel={playing ? 'Pause' : 'Play'}
           testID="mini-player-toggle"
         >
-          {loading ? (
+          {loading && playing ? (
             <ActivityIndicator color={colors.text} />
           ) : (
             <Ionicons name={playing ? 'pause' : 'play'} size={26} color={colors.text} />
@@ -152,7 +143,6 @@ const styles = StyleSheet.create({
   text: { flex: 1, minWidth: 0 },
   track: { ...type.rowTitle, fontSize: 15, color: colors.text },
   sub: { ...type.caption, color: colors.secondary },
-  ph: { borderRadius: 4, backgroundColor: colors.raised },
   btn: {
     width: layout.minTouch,
     height: layout.minTouch,

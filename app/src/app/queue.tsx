@@ -311,9 +311,31 @@ export default function Queue() {
       ? `${source ? `From ${source} · ` : ''}${totalRecords} ${totalRecords === 1 ? 'record' : 'records'}`
       : null;
 
+  // Nothing queued (e.g. the app restarted with Queue open): leave.
+  useEffect(() => {
+    if (current) return;
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [current, router]);
+
+  const backRef = useRef(() => router.back());
+  useEffect(() => {
+    backRef.current = () => router.back();
+  });
+  // Handlers run on touch; they read refs only then.
+  // eslint-disable-next-line react-hooks/refs
+  const [dismissPan] = useState(() =>
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_e, g) => g.dy > 8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderRelease: (_e, g) => {
+        if (g.dy > 60) backRef.current();
+      },
+    }),
+  );
+
   const header = (
     <View>
-      <View style={styles.top}>
+      <View style={styles.top} {...dismissPan.panHandlers}>
         <Pressable
           onPress={() => router.back()}
           style={styles.icon}

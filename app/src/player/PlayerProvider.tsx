@@ -38,6 +38,8 @@ import { initialPlayerState, playerReducer } from './reducer';
 const KEEP_AWAKE_TAG = 'digger-player';
 const PREFETCH_AHEAD = 2;
 const TAP_MARK = 'tap-to-audio';
+/** A video that hasn't started after this long is skipped (FR-5.8). */
+const STALL_MS = 15000;
 
 /** What the persistent host (PlayerHost) needs from the provider. */
 export interface PlayerInternals {
@@ -143,6 +145,19 @@ export function PlayerProvider({
     skimBase.current = 0;
     startedKey.current = null;
   }, [currentKey, state.startCount]);
+
+  // A video that never starts (blocked, removed, webview stuck) is skipped
+  // after a while rather than spinning for good.
+  useEffect(() => {
+    if (!state.playing || !state.loading || !currentKey) return;
+    const id = setTimeout(() => {
+      const s = stateRef.current;
+      if (!s.playing || !s.loading || s.items[s.index]?.key !== currentKey) return;
+      eventsRef.current?.onSkipped?.('unavailable');
+      dispatch({ type: 'next' });
+    }, STALL_MS);
+    return () => clearTimeout(id);
+  }, [state.playing, state.loading, state.startCount, currentKey, stateRef, eventsRef]);
 
   // FR-5.6: awake only while playing.
   useEffect(() => {
@@ -269,6 +284,7 @@ export function PlayerProvider({
     };
     return {
       playQueue,
+      appendQueue: (items) => dispatch({ type: 'append', items }),
       playListing: (listing) => playQueue(listingToQueueItems(listing), { shuffle: false }),
       playVideo: (listing, videoId) =>
         playQueue(listingToQueueItems(listing), { shuffle: false, startKey: `${listing.id}:${videoId}` }),
