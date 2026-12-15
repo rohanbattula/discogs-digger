@@ -177,7 +177,7 @@ export default function SellerScreen() {
   const onPass = useCallback((l: Listing) => {
     const { passed: p, toast: t } = latest.current;
     void p.pass(l.releaseId);
-    t.show('Passed', { action: { label: 'Undo', onPress: () => void p.unpass(l.releaseId) } });
+    t.show(`Passed ${l.title}`, { action: { label: 'Undo', onPress: () => void p.unpass(l.releaseId) } });
   }, []);
 
   // Rows on screen ask for their release details when the catalog couldn't fill them (NFR-12).
@@ -199,23 +199,29 @@ export default function SellerScreen() {
   );
 
   const playResults = async (shuffle: boolean) => {
+    const digName = digs.digs.find((d) => d.id === appliedDig.current)?.name;
+    const start = (items: ReturnType<typeof listingsToQueue>) => player.playQueue(items, { shuffle, source: digName ?? username });
+    // Play at once with what is already resolved; the mini-player must not wait on lookups.
     let items = listingsToQueue(results);
-    if (items.length < PLAY_FIRST) {
-      // Few playable records so far: fill in the first results, then queue what resolved.
-      const head = results.slice(0, PLAY_FIRST);
-      const missing = head.filter((l) => !l.release).map((l) => l.id);
-      if (missing.length > 0) {
-        await ensure(missing, 'play').catch(() => {});
-        const fresh = await store.getListings(head.map((l) => l.id));
-        items = listingsToQueue(results.map((l) => fresh.get(l.id) ?? l));
-      }
+    const head = results.slice(0, PLAY_FIRST);
+    const missing = head.filter((l) => !l.release).map((l) => l.id);
+    if (items.length > 0) {
+      start(items);
+      // TODO(integrator): appendQueue remaining. Fill in `missing` ('play' priority), then append their items.
+      if (missing.length > 0) void ensure(missing, 'play').catch(() => {});
+      return;
+    }
+    if (missing.length > 0) {
+      // Nothing playable yet: start the lookups and play as soon as the first listing resolves.
+      await ensure(missing, 'play').catch(() => {});
+      const fresh = await store.getListings(head.map((l) => l.id));
+      items = listingsToQueue(results.map((l) => fresh.get(l.id) ?? l));
     }
     if (items.length === 0) {
       toast.show('Nothing to play in these results');
       return;
     }
-    const digName = digs.digs.find((d) => d.id === appliedDig.current)?.name;
-    player.playQueue(items, { shuffle, source: digName ?? username });
+    start(items);
   };
 
   const saveDig = (name: string) => {
@@ -226,7 +232,7 @@ export default function SellerScreen() {
       filters: serializeFilters(filters),
       createdAt: new Date().toISOString(),
     });
-    toast.show('Saved as Dig');
+    toast.show('Saved to Home');
   };
 
   const syncing = sync.running;
