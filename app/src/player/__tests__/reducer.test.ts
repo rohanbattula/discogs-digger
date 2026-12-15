@@ -123,4 +123,13 @@ describe('playerReducer', () => {
     const s = run(initialPlayerState, { type: 'load', items, shuffle: false, skim: true, source: 'Dub' });
     expect(s).toMatchObject({ skim: true, source: 'Dub' });
   });
+
+  it('append adds new records at the end without disturbing what plays', () => {
+    const first = listingsToQueue([listing(1, ['a1'])]);
+    const more = listingsToQueue([listing(1, ['a1']), listing(2, ['b1'])]);
+    const s = run(initialPlayerState, { type: 'load', items: first, shuffle: false }, { type: 'append', items: more });
+    expect(keys(s.items)).toEqual(['1:a1', '2:b1']);
+    expect(s).toMatchObject({ index: 0, playing: true });
+    expect(run(initialPlayerState, { type: 'append', items: more }).items).toEqual([]);
+  });
 });

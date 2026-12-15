@@ -56,6 +56,7 @@ export type PlayerAction =
       source?: string;
       rng?: () => number;
     }
+  | { type: 'append'; items: QueueItem[] }
   | { type: 'jump'; key: string }
   | { type: 'next' }
   | { type: 'nextRelease' }
@@ -130,6 +131,12 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
         loading: true,
         startCount: s.startCount + 1,
       };
+    }
+    case 'append': {
+      const have = new Set(s.items.map((i) => i.key));
+      const add = a.items.filter((i) => !have.has(i.key));
+      if (s.index < 0 || add.length === 0) return s;
+      return { ...s, items: [...s.items, ...add], original: [...s.original, ...add] };
     }
     case 'jump': {
       const i = indexOfKey(s.items, a.key);
