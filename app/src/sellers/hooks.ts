@@ -1,4 +1,6 @@
+import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
 import type { CrateItem, Dig, HeardEntry, PassedRelease, Topic } from '../db';
 import type { SellerProfile } from '../discogs/client';
@@ -260,25 +262,58 @@ export function useSuggestedSellers(): { username: string; crated: number }[] {
 }
 
 /**
- * The previous visit time, read once when the screen opens; the new visit is
- * written when it closes, so "New since last visit" compares against the
- * visit before this one.
+ * The previous visit time, read once when the screen opens. The new visit is
+ * written when the screen loses focus (a release opens on top of it), when
+ * the app goes to the background and when the screen closes, so "New since
+ * last visit" compares against the visit before this one. `ready` turns true
+ * once the previous visit has loaded; filter on it only after that.
  */
 export function useVisit(username: string): { lastVisit: string | null; ready: boolean } {
   const { store } = useData();
   const [state, setState] = useState<{ lastVisit: string | null; ready: boolean }>({ lastVisit: null, ready: false });
+  const loaded = useRef(false);
+  const focused = useRef(false);
+
   useEffect(() => {
     let alive = true;
+    loaded.current = false;
     store.getSeller(username).then((s) => {
-      if (alive) setState({ lastVisit: s?.lastVisitedAt ?? null, ready: true });
+      if (!alive) return;
+      loaded.current = true;
+      setState({ lastVisit: s?.lastVisitedAt ?? null, ready: true });
     });
     return () => {
       alive = false;
+    };
+  }, [store, username]);
+
+  useEffect(() => {
+    // Never overwrite the visit before the previous one has been read.
+    const write = () => {
+      if (!loaded.current) return;
       void store.getSeller(username).then((s) => {
         if (s) void store.updateSeller(username, { lastVisitedAt: new Date().toISOString() });
       });
     };
+    const sub = AppState.addEventListener('change', (next) => {
+      if (next !== 'active' && focused.current) write();
+    });
+    return () => {
+      sub.remove();
+      write();
+    };
   }, [store, username]);
+
+  useFocusEffect(
+    useCallback(() => {
+      focused.current = true;
+      return () => {
+        focused.current = false;
+        if (loaded.current) void store.updateSeller(username, { lastVisitedAt: new Date().toISOString() });
+      };
+    }, [store, username]),
+  );
+
   return state;
 }
 
