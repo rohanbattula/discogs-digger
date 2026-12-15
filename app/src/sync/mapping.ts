@@ -158,6 +158,37 @@ export interface DiscogsReleaseJson {
   master_id?: number;
 }
 
+/** Styles the owner left out of the catalog; a release whose styles are all in this list is dropped. */
+export const EXCLUDED_STYLES: readonly string[] = [
+  'Hard Trance',
+  'Psy-Trance',
+  'Goa Trance',
+  'Euro Trance',
+  'Pop Rock',
+  'Indie Rock',
+  'Alternative Rock',
+  'Europop',
+  'Soundtrack',
+  'Schlager',
+  'Darkwave',
+  'Hardcore',
+  'Hard House',
+  'Gabber',
+  'Happy Hardcore',
+  'Hardstyle',
+  'Jumpstyle',
+  'Speedcore',
+  'Synth-pop',
+  'New Wave',
+];
+
+const EXCLUDED = new Set(EXCLUDED_STYLES.map((s) => s.toLowerCase()));
+
+/** True when the release has styles and every one of them is excluded. No styles: kept. */
+export function allStylesExcluded(styles: readonly string[]): boolean {
+  return styles.length > 0 && styles.every((s) => EXCLUDED.has(s.toLowerCase()));
+}
+
 /**
  * The FR-3.3 fallback: map a Discogs release and apply the same Electronic +
  * Vinyl check as the dump. Null when it fails the check. When `styleNames` is
@@ -170,6 +201,7 @@ export function releaseFromDiscogs(
   const electronic = (json.genres ?? []).some((g) => g.toLowerCase() === 'electronic');
   const vinyl = (json.formats ?? []).filter((f) => f.name?.toLowerCase() === 'vinyl');
   if (!electronic || vinyl.length === 0) return null;
+  if (allStylesExcluded(json.styles ?? [])) return null;
 
   const videos: Video[] = [];
   for (const v of json.videos ?? []) {

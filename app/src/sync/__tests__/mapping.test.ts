@@ -117,4 +117,13 @@ describe('release mappers', () => {
     expect(releaseFromDiscogs({ ...base, genres: ['Rock'], formats: [{ name: 'Vinyl' }] })).toBeNull();
     expect(releaseFromDiscogs({ ...base, genres: ['Electronic'], formats: [{ name: 'CD' }] })).toBeNull();
   });
+
+  it('drops a Discogs release whose styles are all excluded, keeps mixed and style-less ones', () => {
+    const rel = (styles: string[]) =>
+      releaseFromDiscogs({ id: 4, genres: ['Electronic'], formats: [{ name: 'Vinyl' }], styles });
+    expect(rel(['Hard Trance', 'Gabber'])).toBeNull();
+    expect(rel(['hardcore'])).toBeNull();
+    expect(rel(['Hard Trance', 'Techno'])).not.toBeNull();
+    expect(rel([])).not.toBeNull();
+  });
 });
