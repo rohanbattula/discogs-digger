@@ -1,12 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
-import { useNavigation, useRouter } from 'expo-router';
+import { useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFx } from '../fx';
-import { useIsFocused } from 'expo-router';
 import { ArtworkBackdrop } from '../player/ArtworkBackdrop';
 import { usePlayerActions, usePlayerState, useTriage } from '../player/contexts';
 import { releaseLine, sellerLine } from '../player/format';
