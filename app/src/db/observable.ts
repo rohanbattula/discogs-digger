@@ -11,7 +11,7 @@ const WRITES: Partial<Record<keyof Store, Topic[]>> = {
   putSeller: ['sellers'],
   updateSeller: ['sellers'],
   setPinned: ['sellers'],
-  removeSeller: ['sellers', 'listings'],
+  removeSeller: ['sellers', 'listings', 'kv'],
   upsertListings: ['listings'],
   deleteListings: ['listings'],
   deleteListingsBySeller: ['listings'],

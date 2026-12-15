@@ -112,7 +112,12 @@ describe.each(factories)('%s store', (_name, make) => {
     await s.putSeller(seller('Other'));
     await s.upsertListings([listing(1), listing(2, { seller: 'Other' })]);
     await s.addToCrate(listing(1), '2026-12-03T00:00:00Z');
+    for (const k of ['head:wax_co', 'gone:wax_co', 'cursor:wax_co', 'head:other']) await s.setKv(k, '1');
     await s.removeSeller('Wax_Co');
+    expect(await s.getKv('head:wax_co')).toBeNull();
+    expect(await s.getKv('gone:wax_co')).toBeNull();
+    expect(await s.getKv('cursor:wax_co')).toBeNull();
+    expect(await s.getKv('head:other')).toBe('1');
     expect(await s.getSeller('Wax_Co')).toBeNull();
     expect(await s.listingsBySeller('Wax_Co')).toEqual([]);
     expect(await s.listingsBySeller('Other')).toHaveLength(1);

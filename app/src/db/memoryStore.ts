@@ -40,6 +40,7 @@ export function createMemoryStore(): Store {
     async removeSeller(u) {
       sellers.delete(key(u));
       for (const l of ofSeller(u)) listings.delete(l.id);
+      for (const prefix of ['head:', 'gone:', 'cursor:']) kv.delete(prefix + key(u));
     },
 
     async upsertListings(ls) {

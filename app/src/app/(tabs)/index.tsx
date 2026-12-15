@@ -5,9 +5,12 @@ import { Alert, Pressable, Text, View } from 'react-native';
 import { Button } from '../../components/Button';
 import { ScreenShell } from '../../components/ScreenShell';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { formatCount, sellerStats, syncLabel } from '../../sellers/format';
+import { formatCount } from '../../sellers/format';
 import { useDigs, useSellers, useSuggestedSellers } from '../../sellers/hooks';
+import { HomeSellerRow } from '../../sellers/HomeSellerRow';
 import { SellerAvatar } from '../../sellers/SellerAvatar';
+import { Skeleton, SkeletonText } from '../../ui/Skeleton';
+import { useDelayedFlag } from '../../ui/useDelayedFlag';
 import { isStale } from '../../sync/engine';
 import { colors, spacing, type } from '../../theme/tokens';
 import type { Seller } from '../../model/types';
@@ -18,75 +21,64 @@ export default function Home() {
   const { sellers, loaded, removeSeller, setPinned } = useSellers();
   const suggested = useSuggestedSellers();
   const digs = useDigs();
+  const showPlaceholders = useDelayedFlag(150, !loaded);
   const [now] = useState(() => Date.now());
 
   const open = (username: string) => router.push({ pathname: '/seller/[username]', params: { username } });
   const add = () => router.push('/add-seller');
 
+  const confirmRemove = (s: Seller) =>
+    Alert.alert(`Remove ${s.username}?`, 'Its cached listings are deleted.', [
+      { text: 'Remove', style: 'destructive', onPress: () => void removeSeller(s.username) },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
   const options = (s: Seller) =>
     Alert.alert(s.username, undefined, [
       { text: s.pinned ? 'Unpin' : 'Pin', onPress: () => void setPinned(s.username, !s.pinned) },
-      {
-        text: 'Remove',
-        style: 'destructive',
-        onPress: () =>
-          Alert.alert(`Remove ${s.username}?`, 'Its cached listings are deleted.', [
-            { text: 'Remove', style: 'destructive', onPress: () => void removeSeller(s.username) },
-            { text: 'Cancel', style: 'cancel' },
-          ]),
-      },
+      { text: 'Remove', style: 'destructive', onPress: () => confirmRemove(s) },
       { text: 'Cancel', style: 'cancel' },
     ]);
 
   return (
-    <ScreenShell title="Home" right={sellers.length > 0 ? <Button variant="plain" label="Add" onPress={add} /> : null}>
+    <ScreenShell title="Home" right={sellers.length > 0 ? <View testID="home-add"><Button variant="plain" label="Add" onPress={add} /></View> : null}>
       {loaded && sellers.length === 0 ? (
         <View style={{ marginTop: 80, alignItems: 'center', gap: spacing.lg }}>
           <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
             No sellers yet
           </Text>
-          <Button label="Add seller" onPress={add} />
+          <View testID="home-add-seller">
+            <Button label="Add seller" onPress={add} />
+          </View>
         </View>
       ) : (
-        <View style={{ marginTop: spacing.lg }}>
-          {sellers.map((s) => {
-            const stale = isStale(s.lastSyncedAt, now);
-            const stats = sellerStats(s);
-            return (
-              <Pressable
-                key={s.username}
-                accessibilityRole="button"
-                accessibilityLabel={`${s.username}${s.pinned ? ', pinned' : ''}`}
-                accessibilityHint="Long press for pin and remove"
-                onPress={() => open(s.username)}
-                onLongPress={() => options(s)}
-                style={{
-                  minHeight: 64,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: spacing.md,
-                  borderBottomWidth: 1,
-                  borderBottomColor: colors.hairline,
-                }}
-              >
-                <SellerAvatar username={s.username} url={s.avatarUrl} />
-                <View style={{ flex: 1 }}>
-                  <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
-                    {s.pinned ? '• ' : ''}
-                    {s.username}
-                  </Text>
-                  {stats ? (
-                    <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
-                      {stats}
-                    </Text>
-                  ) : null}
+        <View testID="home-sellers" style={{ marginTop: spacing.lg }}>
+          {!loaded && showPlaceholders
+            ? [0, 1, 2, 3].map((i) => (
+                <View
+                  key={i}
+                  testID="home-seller-placeholder"
+                  style={{ minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline }}
+                >
+                  <Skeleton width={44} height={44} radius={22} />
+                  <View style={{ flex: 1, gap: spacing.sm }}>
+                    <SkeletonText width="45%" lineHeight={18} />
+                    <SkeletonText width="65%" lineHeight={14} />
+                  </View>
                 </View>
-                <Text style={[type.caption, { color: stale && s.lastSyncedAt ? colors.warning : colors.tertiary }]}>
-                  {syncLabel(s, now, stale)}
-                </Text>
-              </Pressable>
-            );
-          })}
+              ))
+            : null}
+          {sellers.map((s) => (
+            <HomeSellerRow
+              key={s.username}
+              seller={s}
+              stale={isStale(s.lastSyncedAt, now)}
+              now={now}
+              onOpen={() => open(s.username)}
+              onTogglePin={() => void setPinned(s.username, !s.pinned)}
+              onRemove={() => confirmRemove(s)}
+              onOptions={() => options(s)}
+            />
+          ))}
         </View>
       )}
 
@@ -98,6 +90,7 @@ export default function Home() {
           {digs.digs.map((d) => (
             <Pressable
               key={d.id}
+              testID={`dig-${d.id}`}
               accessibilityRole="button"
               accessibilityLabel={`${d.name}, ${d.seller}`}
               accessibilityHint="Long press to delete"
@@ -152,11 +145,13 @@ export default function Home() {
                   {formatCount(s.crated)} in your Crate
                 </Text>
               </View>
-              <Button
-                variant="plain"
-                label="Add"
-                onPress={() => router.push({ pathname: '/add-seller', params: { username: s.username } })}
-              />
+              <View testID={`suggested-add-${s.username}`}>
+                <Button
+                  variant="plain"
+                  label="Add"
+                  onPress={() => router.push({ pathname: '/add-seller', params: { username: s.username } })}
+                />
+              </View>
             </View>
           ))}
         </View>
