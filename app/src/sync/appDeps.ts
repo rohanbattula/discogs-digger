@@ -1,4 +1,5 @@
 import type { Store } from '../db/store';
+import { perf } from '../perf/perf';
 import { DiscogsClient, getInventoryPage, getRelease } from '../discogs/client';
 import { fetchDumpMeta, fetchStyles, getReleases } from '../supabase/client';
 import type { SyncDeps } from './engine';
@@ -14,7 +15,8 @@ export function createAppSyncDeps(store: Store, client: DiscogsClient): SyncDeps
     now: Date.now,
     // setTimeout(0) hands the JS thread back to touch handling between batches (NFR-10).
     yieldToUi: () => new Promise((r) => setTimeout(r, 0)),
-    fetchPage: (username, page, signal) => getInventoryPage(client, username, page, signal),
+    fetchPage: (username, page, signal) =>
+      perf.time(`inventory page ${page}`, 'fetch', () => getInventoryPage(client, username, page, signal)),
     getReleases,
     fetchRelease: async (id, signal) => releaseFromDiscogs(await getRelease(client, id, signal), styleNames),
     loadMeta: async () => {
