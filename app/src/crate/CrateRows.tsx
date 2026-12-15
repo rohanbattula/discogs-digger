@@ -54,7 +54,6 @@ export function GroupHeader({
 export function CrateRow({
   item,
   unavailable,
-  heard,
   status,
   currency,
   rates,
@@ -66,8 +65,6 @@ export function CrateRow({
 }: {
   item: CrateItem;
   unavailable: boolean;
-  /** The release has been played: dimmed. */
-  heard?: boolean;
   status: string;
   currency: string;
   rates: FxRates | null;
@@ -88,7 +85,7 @@ export function CrateRow({
         accessibilityLabel={`${l.artist}, ${l.title}`}
         onPressIn={onPressIn}
         onPress={onOpen}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: unavailable || heard ? 0.5 : 1 }}
+        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: unavailable ? 0.5 : 1 }}
       >
         <Image source={l.thumb ? { uri: l.thumb } : undefined} style={{ width: 52, height: 52, borderRadius: radii.listArt, backgroundColor: colors.raised }} contentFit="cover" />
         <View style={{ flex: 1 }}>

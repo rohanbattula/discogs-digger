@@ -13,8 +13,7 @@ import type { Listing } from '../../model/types';
 import { CompactTitleBar, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { listingsToQueue, useMiniPlayerInset, usePlayerActions } from '../../player';
-import { heardReleaseIdsFor } from '../../listings/format';
-import { useCrate, useHeard } from '../../sellers/hooks';
+import { useCrate } from '../../sellers/hooks';
 import { useData } from '../../sellers/SellersContext';
 import { Segmented } from '../../settings/SettingsParts';
 import { colors, layout, spacing, type } from '../../theme/tokens';
@@ -57,11 +56,6 @@ export default function Crate() {
     };
   }, [store]);
   const showSkeleton = useDelayedFlag(150, !loaded && items.length === 0);
-  const heard = useHeard();
-  const heardReleases = useMemo(
-    () => heardReleaseIdsFor(items.map((i) => i.listing), heard.listingIds),
-    [items, heard.listingIds],
-  );
 
   const unavailable = useMemo(() => items.filter((i) => isUnavailable(i, status)), [items, status]);
 
@@ -163,7 +157,6 @@ export default function Crate() {
             item={r.item}
             showSeller={r.showSeller}
             unavailable={isUnavailable(r.item, status)}
-            heard={heardReleases.has(r.item.listing.releaseId)}
             status={(status.get(r.item.listingId) ?? r.item.listing.status) === 'removed' ? 'Removed' : 'Sold'}
             currency={currency}
             rates={rates}

@@ -403,6 +403,7 @@ export default function SellerScreen() {
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: miniInset + insets.bottom + spacing.xxl }}
           onScroll={onScroll}
           onScrollBeginDrag={closeOpenRow}

@@ -1,7 +1,7 @@
 import type React from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../auth/AuthContext';
@@ -101,7 +101,11 @@ export default function AddSeller() {
           : null;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, spacing.xl), paddingHorizontal: spacing.xl }}>
+    <Pressable
+      accessible={false}
+      onPress={Keyboard.dismiss}
+      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, spacing.xl), paddingHorizontal: spacing.xl }}
+    >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <View testID="add-seller-cancel">
           <Button variant="plain" label="Cancel" onPress={() => router.back()} />
@@ -193,6 +197,6 @@ export default function AddSeller() {
           </View>
         </View>
       ) : null}
-    </View>
+    </Pressable>
   );
 }

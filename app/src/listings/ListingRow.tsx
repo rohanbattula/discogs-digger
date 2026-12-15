@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { memo, useEffect, useRef } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -67,19 +67,41 @@ function Chips({ listing }: { listing: Listing }) {
   );
 }
 
-/** "Label · cat# · year · format": the label shrinks first so the rest stays readable. */
+/** Narrowest the label may get (about six characters) before it is dropped instead of shown as a sliver. */
+const MIN_LABEL_WIDTH = 44;
+
+/** "Label · cat# · year · format": the label shrinks first, then disappears, so the rest stays readable. */
 function Meta({ listing }: { listing: Listing }) {
   const { label, rest } = metaParts(listing);
+  const [hideLabel, setHideLabel] = useState(false);
+  const width = useRef(0);
+  const showLabel = !!label && !hideLabel;
   return (
-    <View accessibilityLabel={metaLine(listing)} style={{ flexDirection: 'row', overflow: 'hidden' }}>
-      {label ? (
-        <Text numberOfLines={1} style={[type.caption, { flexShrink: 1, color: colors.tertiary }]}>
+    <View
+      accessibilityLabel={metaLine(listing)}
+      style={{ flexDirection: 'row', overflow: 'hidden' }}
+      onLayout={(e) => {
+        const w = e.nativeEvent.layout.width;
+        if (w !== width.current) {
+          width.current = w;
+          setHideLabel(false);
+        }
+      }}
+    >
+      {showLabel ? (
+        <Text
+          numberOfLines={1}
+          style={[type.caption, { flexShrink: 1, color: colors.tertiary }]}
+          onLayout={(e) => {
+            if (e.nativeEvent.layout.width < Math.min(MIN_LABEL_WIDTH, label.length * 7)) setHideLabel(true);
+          }}
+        >
           {label}
         </Text>
       ) : null}
       {rest ? (
-        <Text numberOfLines={1} style={[type.caption, { flexShrink: label ? 0 : 1, color: colors.tertiary }]}>
-          {label ? ' · ' : ''}
+        <Text numberOfLines={1} style={[type.caption, { flexShrink: showLabel ? 0 : 1, color: colors.tertiary }]}>
+          {showLabel ? ' · ' : ''}
           {rest}
         </Text>
       ) : null}
