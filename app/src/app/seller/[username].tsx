@@ -39,6 +39,7 @@ import {
 import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
+import { CompactTitle, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { EmptyState, FullScreenError, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
@@ -70,6 +71,8 @@ export default function SellerScreen() {
   const { listings, loaded } = useSellerListings(username);
   const sync = useSync(username);
   const visit = useVisit(username);
+  // Until the previous visit time is read, nothing counts as new: no badges, no New filtering.
+  const lastVisit = visit.ready ? visit.lastVisit : null;
   const passed = usePassed();
   const heard = useHeard();
   const crate = useCrate();
@@ -78,6 +81,7 @@ export default function SellerScreen() {
   const player = usePlayerActions();
   const playingId = useCurrentListingId();
   const miniInset = useMiniPlayerInset();
+  const { y, onScroll } = useCollapsingTitle();
   const ensure = useEnsureReleases();
   const { store } = useData();
 
@@ -108,12 +112,12 @@ export default function SellerScreen() {
   const ctx = useMemo<FilterContext>(
     () => ({
       passedReleaseIds: passed.ids,
-      lastVisitAt: visit.lastVisit,
+      lastVisitAt: lastVisit,
       rates: fx.rates,
       currency: fx.currency,
       heardReleaseIds,
     }),
-    [passed.ids, visit.lastVisit, fx.rates, fx.currency, heardReleaseIds],
+    [passed.ids, lastVisit, fx.rates, fx.currency, heardReleaseIds],
   );
   // Settings' "Show passed" is where the filter starts; the sheet can still change it here.
   const { settings } = useSettings();
@@ -225,6 +229,13 @@ export default function SellerScreen() {
 
   const header = seller ? (
     <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={[type.largeTitle, { color: colors.text, paddingHorizontal: spacing.xl }]}
+      >
+        {seller.username}
+      </Text>
       <View style={{ paddingHorizontal: spacing.xl }}>
         <SellerSyncHeader
           seller={seller}
@@ -287,7 +298,7 @@ export default function SellerScreen() {
         cellWidth={cellWidth}
         currency={fx.currency}
         rates={fx.rates}
-        lastVisitAt={visit.lastVisit}
+        lastVisitAt={lastVisit}
         heard={heardReleaseIds.has(item.releaseId)}
         liked={crate.ids.has(item.id)}
         playing={playingId === item.id}
@@ -302,16 +313,14 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.md }}>
-        <Button variant="plain" label="Home" onPress={() => router.back()} />
+      <View style={{ paddingHorizontal: spacing.md, justifyContent: 'center' }}>
+        <View testID="seller-back" style={{ alignSelf: 'flex-start' }}>
+          <Button variant="plain" label="Home" onPress={() => router.back()} />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 96, right: 96 }}>
+          <CompactTitle title={seller?.username ?? username} y={y} />
+        </View>
       </View>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        style={[type.largeTitle, { color: colors.text, paddingHorizontal: spacing.xl, paddingBottom: spacing.md }]}
-      >
-        {seller?.username ?? username}
-      </Text>
       {firstSyncFailed ? (
         <FullScreenError
           title="Couldn't load this seller's records"
@@ -325,12 +334,14 @@ export default function SellerScreen() {
           numColumns={columns}
           keyExtractor={(l) => String(l.id)}
           renderItem={renderItem}
-          extraData={{ mode, playingId, ids: crate.ids, heardReleaseIds, rates: fx.rates, currency: fx.currency, last: visit.lastVisit }}
+          extraData={{ mode, playingId, ids: crate.ids, heardReleaseIds, rates: fx.rates, currency: fx.currency, last: lastVisit }}
           getItemType={() => mode}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: miniInset + insets.bottom + spacing.xxl }}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={VIEWABILITY}
         />

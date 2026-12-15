@@ -10,8 +10,9 @@ import { useCrateStatus } from '../../crate/useCrateStatus';
 import type { CrateItem } from '../../db';
 import { useFx } from '../../fx';
 import type { Listing } from '../../model/types';
+import { CompactTitleBar, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { listingsToQueue, usePlayerActions } from '../../player';
+import { listingsToQueue, useMiniPlayerInset, usePlayerActions } from '../../player';
 import { heardReleaseIdsFor } from '../../listings/format';
 import { useCrate, useHeard } from '../../sellers/hooks';
 import { useData } from '../../sellers/SellersContext';
@@ -34,6 +35,8 @@ export default function Crate() {
   useRenderTiming('Crate');
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const miniInset = useMiniPlayerInset();
+  const { y, onScroll } = useCollapsingTitle();
   const { store } = useData();
   const { items, remove, add } = useCrate();
   const { currency, rates } = useFx();
@@ -126,9 +129,12 @@ export default function Crate() {
   );
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <FlatList
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + layout.miniPlayerHeight + 40 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + miniInset + spacing.xxl }}
       data={rows}
       keyExtractor={(r) => r.key}
       ListHeaderComponent={header}
@@ -163,5 +169,7 @@ export default function Crate() {
         )
       }
     />
+    <CompactTitleBar title="Crate" y={y} />
+    </View>
   );
 }

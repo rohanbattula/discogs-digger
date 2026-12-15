@@ -9,6 +9,8 @@ import { useFx } from '../../fx';
 import { heardReleaseIdsFor } from '../../listings/format';
 import { useHeard, usePassed } from '../../sellers/hooks';
 import { useSettings } from '../../settings/SettingsProvider';
+import { useMiniPlayerInset } from '../../player';
+import { CompactTitleBar, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { useBuy } from '../../browser/useBuy';
 import { useData } from '../../sellers/SellersContext';
@@ -48,6 +50,8 @@ export default function Search() {
   useRenderTiming('Search');
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const miniInset = useMiniPlayerInset();
+  const { y, onScroll } = useCollapsingTitle();
   const { store } = useData();
   const { currency, rates } = useFx();
   const buy = useBuy();
@@ -155,9 +159,12 @@ export default function Search() {
   }
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <FlatList
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + layout.miniPlayerHeight + 40 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + miniInset + spacing.xxl }}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       data={searching ? result.hits : []}
@@ -194,5 +201,7 @@ export default function Search() {
         </View>
       }
     />
+    <CompactTitleBar title="Search" y={y} />
+    </View>
   );
 }
