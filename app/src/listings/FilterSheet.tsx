@@ -31,6 +31,7 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
     if (!trimmed) return;
     onSaveDig(trimmed);
     setNaming(false);
+    onClose(); // the toast sits under an open sheet, so close it
   };
 
   return (
