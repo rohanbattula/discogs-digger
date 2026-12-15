@@ -1,6 +1,7 @@
 import type { Store } from '../db/store';
 import { DiscogsClient, getMarketplaceListing } from '../discogs/client';
 import type { ListingStatus } from '../model/types';
+import { goneKey } from './engine';
 
 /**
  * The lazy status check (DECISIONS, Seller refresh step 3): ask Discogs about
@@ -20,9 +21,9 @@ export async function checkListingStatus(
 
 /**
  * The gated form of the lazy check: only asks Discogs when the listing's
- * seller has listings that went missing since the last full pass (DECISIONS,
- * step 3); otherwise returns null without a request.
- * Wave 3 contract: the sync worker adds the gating; until then it always checks.
+ * seller has listings that went missing since the last full pass (the `gone:`
+ * count the sync writes; DECISIONS, step 3). Otherwise returns null without a
+ * request, as it does for a listing the phone doesn't know.
  */
 export async function checkIfGone(
   store: Store,
@@ -30,5 +31,9 @@ export async function checkIfGone(
   listingId: number,
   signal?: AbortSignal,
 ): Promise<ListingStatus | null> {
+  const listing = (await store.getListings([listingId])).get(listingId);
+  if (!listing) return null;
+  const gone = Number(await store.getKv(goneKey(listing.seller)));
+  if (!(gone > 0)) return null;
   return checkListingStatus(store, client, listingId, signal);
 }
