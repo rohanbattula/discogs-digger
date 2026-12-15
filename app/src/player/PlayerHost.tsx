@@ -19,6 +19,7 @@ import {
   usePlayerState,
   VideoFrameContext,
 } from "./contexts";
+import { BACKGROUND_SCRIPT, parsePageCommand } from "./backgroundScript";
 import { PlayerInternalsContext } from "./PlayerProvider";
 import {
   assignSlots,
@@ -130,6 +131,8 @@ const WEB_VIEW_PROPS = {
   allowsInlineMediaPlayback: true,
   mediaPlaybackRequiresUserAction: false,
   injectedJavaScript: PLAYER_PAGE_SCRIPT,
+  injectedJavaScriptBeforeContentLoaded: BACKGROUND_SCRIPT,
+  injectedJavaScriptBeforeContentLoadedForMainFrameOnly: false,
 } as const;
 
 /**
@@ -189,6 +192,15 @@ export const PlayerHost = memo(function PlayerHost() {
     [],
   );
 
+  const onPageCommand = internals?.onPageCommand;
+  const onPageMessage = useCallback(
+    (data: unknown) => {
+      const command = parsePageCommand(data);
+      if (command) onPageCommand?.(command);
+    },
+    [onPageCommand],
+  );
+
   if (!internals) return null;
   const shown = videoMode && frame !== null;
 
@@ -230,6 +242,7 @@ export const PlayerHost = memo(function PlayerHost() {
           initialPlayerParams={PARAMS}
           forceAndroidAutoplay
           webViewProps={WEB_VIEW_PROPS}
+          onPlaybackQualityChange={active ? onPageMessage : undefined}
         />
         {showing ? (
           <Pressable

@@ -10,7 +10,10 @@
     "ios": {
       "bundleIdentifier": "dev.digger.app",
       "backgroundColor": "#0B0B0D",
-      "supportsTablet": false
+      "supportsTablet": false,
+      "infoPlist": {
+        "UIBackgroundModes": ["audio"]
+      }
     },
     "android": {
       "adaptiveIcon": {

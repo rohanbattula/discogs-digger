@@ -9,6 +9,8 @@ export interface Settings {
   skimByDefault: boolean;
   /** Keep the screen awake while something is playing (FR-5.6). */
   keepAwake: boolean;
+  /** Keep playing when the app goes to the background or the screen locks. */
+  backgroundPlayback: boolean;
   /** Where Buy opens a listing: the in-app WebView sheet or the Safari view (DECISIONS: sign-in). */
   openListingsIn: 'builtin' | 'safari';
 }
@@ -20,6 +22,7 @@ export const defaultSettings: Settings = {
   perfOverlay: false,
   skimByDefault: false,
   keepAwake: true,
+  backgroundPlayback: true,
   openListingsIn: 'builtin',
 };
 
@@ -46,6 +49,7 @@ export function parseSettings(raw: string | null | undefined): Settings {
     perfOverlay: typeof obj.perfOverlay === 'boolean' ? obj.perfOverlay : d.perfOverlay,
     skimByDefault: typeof obj.skimByDefault === 'boolean' ? obj.skimByDefault : d.skimByDefault,
     keepAwake: typeof obj.keepAwake === 'boolean' ? obj.keepAwake : d.keepAwake,
+    backgroundPlayback: typeof obj.backgroundPlayback === 'boolean' ? obj.backgroundPlayback : d.backgroundPlayback,
     openListingsIn: obj.openListingsIn === 'safari' ? 'safari' : d.openListingsIn,
   };
 }

@@ -108,6 +108,7 @@ export function PlayerWiring({ children }: { children: ReactNode }) {
       skimAdvanceSeconds={settings.skimSeconds}
       skimByDefault={settings.skimByDefault}
       keepAwake={settings.keepAwake}
+      backgroundPlayback={settings.backgroundPlayback}
     >
       <LikedContext.Provider value={liked}>
         <PlayerBridge holder={skip} />
