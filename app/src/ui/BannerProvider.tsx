@@ -5,8 +5,10 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
 } from 'react';
+import { usePathname } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -71,7 +73,15 @@ export function BannerProvider({ children }: PropsWithChildren) {
   const [banners, setBanners] = useState<BannerSpec[]>([]);
   const insets = useSafeAreaInsets();
 
+  const pathname = usePathname();
+  // Full-screen sheets and the buy browser keep their own header strip clear.
+  const hidden = /^\/(now-playing|queue|buy)(\/|$)/.test(pathname);
+  // A banner the user closed stays closed (per id and countdown) when its screen opens again.
+  const closed = useRef(new Set<string>());
+  const keyOf = (b: BannerSpec) => `${b.id}:${b.resumeAt ?? ''}`;
+
   const show = useCallback((spec: BannerSpec) => {
+    if (closed.current.has(`${spec.id}:${spec.resumeAt ?? ''}`)) return;
     setBanners((cur) => (cur.some((b) => b.id === spec.id) ? cur.map((b) => (b.id === spec.id ? spec : b)) : [...cur, spec]));
   }, []);
   const dismiss = useCallback((id: string) => setBanners((cur) => cur.filter((b) => b.id !== id)), []);
@@ -80,13 +90,16 @@ export function BannerProvider({ children }: PropsWithChildren) {
   return (
     <BannerContext.Provider value={value}>
       {children}
-      {banners.length > 0 && (
+      {banners.length > 0 && !hidden && (
         <View
           pointerEvents="box-none"
-          style={{ position: 'absolute', top: insets.top + spacing.sm, left: spacing.lg, right: spacing.lg, gap: spacing.sm }}
+          style={{ position: 'absolute', top: insets.top + layout.minTouch + spacing.sm, left: spacing.lg, right: spacing.lg, gap: spacing.sm }}
         >
           {banners.map((b) => (
-            <BannerRow key={`${b.id}:${b.resumeAt ?? ''}`} spec={b} onDismiss={() => dismiss(b.id)} />
+            <BannerRow key={`${b.id}:${b.resumeAt ?? ''}`} spec={b} onDismiss={() => {
+                closed.current.add(keyOf(b));
+                dismiss(b.id);
+              }} />
           ))}
         </View>
       )}
