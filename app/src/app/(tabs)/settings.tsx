@@ -156,7 +156,7 @@ export default function Settings() {
 
       <Section title="About">
         <View style={{ padding: spacing.lg }}>
-          <Text style={[type.secondary, { color: colors.secondary }]}>Data from Discogs. Digger isn&apos;t affiliated with Discogs.</Text>
+          <Text style={[type.secondary, { color: colors.secondary }]}>This application uses Discogs&apos; API but is not affiliated with, sponsored or endorsed by Discogs. &apos;Discogs&apos; is a trademark of Zink Media, LLC.</Text>
           <Text style={[type.secondary, { color: colors.tertiary, marginTop: spacing.xs }]}>Version {app.expo.version}</Text>
         </View>
       </Section>

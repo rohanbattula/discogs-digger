@@ -207,8 +207,16 @@ export default function SellerScreen() {
     const missing = head.filter((l) => !l.release).map((l) => l.id);
     if (items.length > 0) {
       start(items);
-      // TODO(integrator): appendQueue remaining. Fill in `missing` ('play' priority), then append their items.
-      if (missing.length > 0) void ensure(missing, 'play').catch(() => {});
+      if (missing.length > 0) {
+        // Fill in the rest of the first page in the background and add it to the queue as it resolves.
+        void ensure(missing, 'play')
+          .then(() => store.getListings(missing))
+          .then((fresh) => {
+            const extra = listingsToQueue(missing.flatMap((id) => fresh.get(id) ?? []));
+            if (extra.length > 0) player.appendQueue(extra);
+          })
+          .catch(() => {});
+      }
       return;
     }
     if (missing.length > 0) {
