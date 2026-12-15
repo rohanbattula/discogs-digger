@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { BackButton } from '../../components/BackButton';
 import { useAuth } from '../../auth/AuthContext';
 import { useBuy } from '../../browser/useBuy';
 import { useData } from '../../sellers/SellersContext';
@@ -149,15 +150,9 @@ export default function ReleaseScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <Pressable
-        testID="release-back"
-        accessibilityRole="button"
-        accessibilityLabel="Back"
-        onPress={back}
-        style={{ height: layout.minTouch, minWidth: layout.minTouch, paddingHorizontal: spacing.lg, justifyContent: 'center', alignSelf: 'flex-start' }}
-      >
-        <Text style={[type.body, { color: colors.accent }]}>Back</Text>
-      </Pressable>
+      <View style={{ paddingHorizontal: spacing.xl }}>
+        <BackButton testID="release-back" onPress={back} />
+      </View>
       {!!cheapest && (
         <Text pointerEvents="none" numberOfLines={1} style={[type.rowTitle, { color: colors.text, position: 'absolute', top: insets.top, left: 80, right: 80, lineHeight: layout.minTouch, textAlign: 'center' }]}>
           {cheapest.seller}

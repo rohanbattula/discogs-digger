@@ -20,7 +20,8 @@ export function SortMenu({ sortKey, sortDir, onChange }: Props) {
         accessibilityRole="button"
         accessibilityLabel={`Sort: ${SORT_LABELS[sortKey]}`}
         onPress={() => setOpen(true)}
-        style={{ minHeight: layout.minTouch, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 6 }}
+        hitSlop={{ top: 6, bottom: 6 }}
+        style={{ height: 32, paddingHorizontal: spacing.sm, flexDirection: 'row', alignItems: 'center', gap: 6 }}
       >
         <Text style={[type.secondary, { fontWeight: '500', color: colors.accent }]}>
           {SORT_LABELS[sortKey]} {arrow(sortDir)}

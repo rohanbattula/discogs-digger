@@ -1,16 +1,13 @@
-import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import type { Seller, SyncProgress } from '../model/types';
 import { colors, layout, radii, spacing, type } from '../theme/tokens';
-import { sellerHeaderLine } from './format';
 
 interface Props {
   seller: Seller;
   progress: SyncProgress;
   onCancel(): void;
   onResume(): void;
-  onFullRefresh(): void;
   onRetry(): void;
 }
 
@@ -34,8 +31,7 @@ function Action({ label, onPress, primary, testID }: { label: string; onPress():
 }
 
 /** Sync progress and controls, as in SellerSyncing.dc.html (FR-3.4). */
-export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullRefresh, onRetry }: Props) {
-  const [now] = useState(() => Date.now());
+export function SellerSyncHeader({ seller, progress, onCancel, onResume, onRetry }: Props) {
   const running = progress.state === 'running';
   const firstSync = seller.lastSyncedAt === null;
   const fraction = progress.pagesTotal ? Math.min(1, progress.pagesDone / progress.pagesTotal) : null;
@@ -54,10 +50,10 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
     headline = 'Not synced';
   }
 
+  if (!headline && !running && progress.state !== 'error') return null;
+
   return (
     <View style={{ gap: spacing.sm }}>
-      <Text style={[type.secondary, { color: colors.secondary }]}>{sellerHeaderLine(seller, now)}</Text>
-
       <View testID="sync-status" accessibilityLiveRegion="polite">
         {headline ? <Text style={[type.rowTitle, { color: colors.text }]}>{headline}</Text> : null}
         {running || progress.state === 'cancelled' || progress.state === 'error' ? (
@@ -86,16 +82,6 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
         {!running && progress.state === 'cancelled' ? <Action testID="sync-resume" label="Resume" primary onPress={onResume} /> : null}
         {!running && progress.state === 'error' ? <Action testID="sync-retry" label="Retry" primary onPress={onRetry} /> : null}
       </View>
-      {!running && progress.state !== 'cancelled' && progress.state !== 'error' && !firstSync ? (
-        <Pressable
-          testID="sync-full-refresh"
-          accessibilityRole="button"
-          onPress={onFullRefresh}
-          style={{ alignSelf: 'flex-start', minHeight: layout.minTouch, justifyContent: 'center' }}
-        >
-          <Text style={[type.caption, { color: colors.tertiary }]}>Full refresh</Text>
-        </Pressable>
-      ) : null}
     </View>
   );
 }

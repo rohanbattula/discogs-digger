@@ -11,35 +11,39 @@ interface Props {
   dispatch: (a: FilterAction) => void;
 }
 
-/** Row along the top: a Filters button, then one chip per active filter (FR-4.4). */
+/** The button that opens the filter panel; sits beside the search field. */
+export function FiltersButton({ count, onPress }: { count: number; onPress: () => void }) {
+  return (
+    <Pressable
+      testID="seller-filters"
+      accessibilityRole="button"
+      accessibilityLabel={count ? `Filters, ${count} active` : 'Filters'}
+      onPress={onPress}
+      style={{
+        height: layout.minTouch,
+        paddingHorizontal: spacing.lg,
+        borderRadius: radii.button,
+        justifyContent: 'center',
+        backgroundColor: count ? colors.raised : colors.accent,
+      }}
+    >
+      <Text style={[type.rowTitle, { color: count ? colors.accent : colors.onAccent }]}>{count ? `Filters · ${count}` : 'Filters'}</Text>
+    </Pressable>
+  );
+}
+
+/** One chip per active filter (FR-4.4); nothing when none is set. */
 export function FilterChips({ filters, currency, onOpenPanel, dispatch }: Props) {
   const chips = activeChips(filters, currency);
+  if (chips.length === 0) return null;
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ paddingHorizontal: spacing.lg, gap: spacing.sm, alignItems: 'center' }}
+      contentContainerStyle={{ paddingHorizontal: spacing.xl, gap: spacing.sm, alignItems: 'center' }}
       style={{ flexGrow: 0 }}
     >
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={chips.length ? `Filters, ${chips.length} active` : 'Filters'}
-        onPress={onOpenPanel}
-        style={{
-          height: 38,
-          minWidth: layout.minTouch,
-          paddingHorizontal: spacing.md,
-          borderRadius: radii.chip,
-          justifyContent: 'center',
-          backgroundColor: chips.length ? colors.raised : colors.accent,
-        }}
-        hitSlop={3}
-      >
-        <Text style={[type.secondary, { fontWeight: '600', color: chips.length ? colors.accent : colors.onAccent }]}>
-          {chips.length ? `Filters · ${chips.length}` : 'Filters'}
-        </Text>
-      </Pressable>
       {chips.map((c) => (
         <Pressable
           key={c.key}

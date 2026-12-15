@@ -3,20 +3,23 @@ import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, Text, useWindowDimensions, View } from 'react-native';
+import { ActionSheetIOS, Alert, Platform, Pressable, RefreshControl, Text, useWindowDimensions, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../auth/AuthContext';
-import { Button } from '../../components/Button';
+import { BackButton } from '../../components/BackButton';
 import {
   DEFAULT_FILTERS,
   FilterChips,
+  FiltersButton,
   SearchField,
   SortMenu,
   deserializeFilters,
   filtersNeedRelease,
   serializeFilters,
   useFilteredListings,
+  activeChips,
   type FilterContext,
 } from '../../filters';
 import { useFx } from '../../fx';
@@ -41,8 +44,8 @@ import {
 } from '../../sellers/hooks';
 import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
+import { sellerHeaderLine } from '../../sellers/format';
 import { colors, layout, spacing, type } from '../../theme/tokens';
-import { CompactTitle, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { EmptyState, FullScreenError, UpdatingNote, useBanner, useBannerInset, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
@@ -87,7 +90,6 @@ export default function SellerScreen() {
   const player = usePlayerActions();
   const playingId = useCurrentListingId();
   const miniInset = useMiniPlayerInset();
-  const { y, onScroll } = useCollapsingTitle();
   const ensure = useEnsureReleases();
   const { store, filler } = useData();
   const lookupsBusy = useLookupsBusy();
@@ -95,6 +97,7 @@ export default function SellerScreen() {
   // Swipe actions never stay open across screens: close the open row when this screen loses focus.
   useFocusEffect(useCallback(() => closeOpenRow, []));
 
+  const [openedAt] = useState(() => Date.now());
   const [mode, setMode] = useState<Mode>('list');
   const [sheet, setSheet] = useState(false);
 
@@ -278,6 +281,42 @@ export default function SellerScreen() {
   };
 
   const syncing = sync.running;
+
+  // Pull to refresh runs the normal resume/refresh sync; the spinner stays until it finishes.
+  const [pulling, setPulling] = useState(false);
+  const wasSyncing = useRef(false);
+  const syncingNow = useRef(syncing);
+  useEffect(() => {
+    syncingNow.current = syncing;
+    if (wasSyncing.current && !syncing) setPulling(false);
+    wasSyncing.current = syncing;
+  }, [syncing]);
+  const onRefresh = () => {
+    setPulling(true);
+    if (!syncing) sync.start('auto');
+    // A refresh that had nothing to do never flips `running`; don't leave the spinner up.
+    setTimeout(() => {
+      if (!syncingNow.current) setPulling(false);
+    }, 1500);
+  };
+
+  const openMenu = () => {
+    const fullRefresh = () => sync.fullRefresh();
+    if (Platform.OS === 'ios') {
+      ActionSheetIOS.showActionSheetWithOptions(
+        { options: ['Full refresh', 'Cancel'], cancelButtonIndex: 1, userInterfaceStyle: 'dark' },
+        (i) => {
+          if (i === 0) fullRefresh();
+        },
+      );
+    } else {
+      Alert.alert(seller?.username ?? username, undefined, [
+        { text: 'Full refresh', onPress: fullRefresh },
+        { text: 'Cancel', style: 'cancel' },
+      ]);
+    }
+  };
+  const canFullRefresh = seller !== null && seller.lastSyncedAt !== null && !syncing && sync.progress.state !== 'cancelled' && sync.progress.state !== 'error';
   const showSkeleton = useDelayedFlag(150, listings.length === 0 && (!loaded || syncing));
   const noElectronic = loaded && !syncing && listings.length === 0 && seller?.lastSyncedAt != null;
   const noMatch = listings.length > 0 && results.length === 0;
@@ -287,33 +326,34 @@ export default function SellerScreen() {
   const columns = mode === 'grid' ? 2 : 1;
   const cellWidth = Math.floor((width - spacing.xl * 2 - GRID_GAP) / 2);
 
+  const activeCount = activeChips(filters, fx.currency).length;
   const header = seller ? (
-    <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        style={[type.largeTitle, { color: colors.text, paddingHorizontal: spacing.xl }]}
-      >
-        {seller.username}
+    <View style={{ gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm }}>
+      <Text testID="seller-stats" numberOfLines={1} style={[type.caption, { color: colors.secondary }]}>
+        {sellerHeaderLine(seller, openedAt)}
       </Text>
-      <View style={{ paddingHorizontal: spacing.xl }}>
-        <SellerSyncHeader
-          seller={seller}
-          progress={sync.progress}
-          onCancel={sync.cancel}
-          onResume={() => sync.start('auto')}
-          onRetry={() => sync.start('auto')}
-          onFullRefresh={() => sync.fullRefresh()}
-        />
-        <UpdatingNote visible={syncing && listings.length > 0} />
+      <SellerSyncHeader
+        seller={seller}
+        progress={sync.progress}
+        onCancel={sync.cancel}
+        onResume={() => sync.start('auto')}
+        onRetry={() => sync.start('auto')}
+      />
+      <UpdatingNote visible={syncing && listings.length > 0} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ flex: 1 }}>
+          <SearchField value={filters.query} onChangeText={(v) => dispatch({ type: 'setQuery', value: v })} />
+        </View>
+        <FiltersButton count={activeCount} onPress={() => setSheet(true)} />
       </View>
-      <View style={{ paddingHorizontal: spacing.xl }}>
-        <SearchField value={filters.query} onChangeText={(v) => dispatch({ type: 'setQuery', value: v })} />
-      </View>
-      <FilterChips filters={filters} currency={fx.currency} onOpenPanel={() => setSheet(true)} dispatch={dispatch} />
+      {activeCount > 0 ? (
+        <View style={{ marginHorizontal: -spacing.xl }}>
+          <FilterChips filters={filters} currency={fx.currency} onOpenPanel={() => setSheet(true)} dispatch={dispatch} />
+        </View>
+      ) : null}
       {noMatch ? null : (
-        <>
-          <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
+        <View style={{ gap: spacing.xs }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Text style={[type.secondary, { flex: 1, color: colors.secondary }]} accessibilityLiveRegion="polite">
               {results.length.toLocaleString('en-US')} {results.length === 1 ? 'record' : 'records'}
             </Text>
@@ -323,17 +363,18 @@ export default function SellerScreen() {
               accessibilityRole="button"
               accessibilityLabel={mode === 'list' ? 'Show as grid' : 'Show as list'}
               onPress={() => setMode(mode === 'list' ? 'grid' : 'list')}
-              style={{ minHeight: layout.minTouch, minWidth: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}
+              hitSlop={{ top: 6, bottom: 6 }}
+              style={{ height: 32, paddingLeft: spacing.sm, alignItems: 'center', justifyContent: 'center' }}
             >
               <Text style={[type.secondary, { fontWeight: '500', color: colors.accent }]}>{mode === 'list' ? 'Grid' : 'List'}</Text>
             </Pressable>
           </View>
-          <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm }}>
+          <View style={{ flexDirection: 'row', gap: spacing.sm }}>
             <ToolbarButton label="Play" testID="seller-play" primary onPress={() => void playResults(false)} />
             <ToolbarButton label="Shuffle" testID="seller-shuffle" onPress={() => void playResults(true)} />
             <SkimToggle />
           </View>
-        </>
+        </View>
       )}
     </View>
   ) : null;
@@ -377,13 +418,27 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.md, justifyContent: 'center', marginBottom: bannerInset }}>
-        <View testID="seller-back" style={{ alignSelf: 'flex-start' }}>
-          <Button variant="plain" label="Home" onPress={() => router.back()} />
-        </View>
-        <View pointerEvents="none" style={{ position: 'absolute', left: 96, right: 96 }}>
-          <CompactTitle title={seller?.username ?? username} y={y} />
-        </View>
+      <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', marginBottom: bannerInset }}>
+        <BackButton testID="seller-back" onPress={() => router.back()} />
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          ellipsizeMode="tail"
+          style={{ flex: 1, fontSize: 22, fontWeight: '700', letterSpacing: -0.3, color: colors.text }}
+        >
+          {seller?.username ?? username}
+        </Text>
+        {canFullRefresh ? (
+          <Pressable
+            testID="seller-menu"
+            accessibilityRole="button"
+            accessibilityLabel="More"
+            onPress={openMenu}
+            style={{ width: layout.minTouch, height: layout.minTouch, alignItems: 'flex-end', justifyContent: 'center' }}
+          >
+            <Ionicons name="ellipsis-horizontal" size={24} color={colors.accent} />
+          </Pressable>
+        ) : null}
       </View>
       {firstSyncFailed ? (
         <FullScreenError
@@ -405,9 +460,8 @@ export default function SellerScreen() {
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={{ paddingBottom: miniInset + insets.bottom + spacing.xxl }}
-          onScroll={onScroll}
           onScrollBeginDrag={closeOpenRow}
-          scrollEventThrottle={16}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={onRefresh} tintColor={colors.accent} colors={[colors.accent]} />}
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={VIEWABILITY}
         />
