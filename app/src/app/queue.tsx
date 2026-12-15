@@ -408,6 +408,11 @@ export default function Queue() {
               <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.trackName}>
                 {it.video.title}
               </Text>
+              {preloadedId !== null && it.key === items[index + 1]?.key && it.video.id === preloadedId ? (
+                <Text maxFontSizeMultiplier={1.2} style={styles.preloaded} testID="queue-preloaded">
+                  Preloaded
+                </Text>
+              ) : null}
             </Pressable>
           ))}
         </>
@@ -446,7 +451,13 @@ export default function Queue() {
               shift={shift}
               dragY={dragY}
               dragging={drag?.from === i}
-              preloaded={i === 0 && preloadedId !== null && item.items[0].video.id === preloadedId}
+              preloaded={
+                i === 0 &&
+                thisRecord.length === 0 &&
+                preloadedId !== null &&
+                item.items[0].key === items[index + 1]?.key &&
+                item.items[0].video.id === preloadedId
+              }
               handlers={handlers}
             />
           );
