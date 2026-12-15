@@ -5,7 +5,10 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
 import { usePlayerActions, usePlayerState } from '../player/contexts';
+import { useMiniPlayerPlace } from '../player/inset';
 import { usePlaybackPosition } from '../player/usePlaybackPosition';
 import { colors, layout, radii, spacing, type } from '../theme/tokens';
 
@@ -17,11 +20,15 @@ function Progress() {
 }
 
 /**
- * The mini-player above the tab bar (FR-5.5). Renders nothing until
- * there is a queue. Tap or swipe up opens Now Playing.
+ * The mini-player (FR-5.5), mounted once at the root: above the tab bar on
+ * tab screens, above the home indicator elsewhere, and absent on Now
+ * Playing, Queue, Buy, sign-in and Add seller. Tap or swipe up opens Now
+ * Playing.
  */
 export function MiniPlayerSlot() {
   const { current, playing, loading } = usePlayerState();
+  const place = useMiniPlayerPlace();
+  const insets = useSafeAreaInsets();
   const { toggle, nextRelease } = usePlayerActions();
   const router = useRouter();
   const open = () => router.push('/now-playing');
@@ -41,10 +48,11 @@ export function MiniPlayerSlot() {
     }),
   );
 
-  if (!current) return null;
+  if (!current || place === 'hidden') return null;
+  const bottom = place === 'tabs' ? layout.tabBarHeight + spacing.sm : Math.max(insets.bottom, spacing.sm);
 
   return (
-    <View style={styles.wrap} pointerEvents="box-none">
+    <View style={[styles.wrap, { bottom }]} pointerEvents="box-none" testID="mini-player">
       <View style={styles.bar}>
         <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, styles.tint]} />
@@ -54,6 +62,7 @@ export function MiniPlayerSlot() {
             onPress={open}
             accessibilityRole="button"
             accessibilityLabel="Open Now Playing"
+            testID="mini-player-open"
           >
             <View style={styles.art}>
               {loading || !current.thumb ? null : <Image source={current.thumb} style={StyleSheet.absoluteFill} />}
@@ -66,10 +75,10 @@ export function MiniPlayerSlot() {
                 </>
               ) : (
                 <>
-                  <Text numberOfLines={1} style={styles.track}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.track}>
                     {current.video.title}
                   </Text>
-                  <Text numberOfLines={1} style={styles.sub}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.sub}>
                     {current.artist} · {current.title}
                   </Text>
                 </>
@@ -82,6 +91,7 @@ export function MiniPlayerSlot() {
           onPress={toggle}
           accessibilityRole="button"
           accessibilityLabel={playing ? 'Pause' : 'Play'}
+          testID="mini-player-toggle"
         >
           {loading ? (
             <ActivityIndicator color={colors.text} />
@@ -89,7 +99,13 @@ export function MiniPlayerSlot() {
             <Ionicons name={playing ? 'pause' : 'play'} size={26} color={colors.text} />
           )}
         </Pressable>
-        <Pressable style={styles.btn} onPress={nextRelease} accessibilityRole="button" accessibilityLabel="Next release">
+        <Pressable
+          style={styles.btn}
+          onPress={nextRelease}
+          accessibilityRole="button"
+          accessibilityLabel="Next record"
+          testID="mini-player-next-record"
+        >
           <Ionicons name="play-skip-forward" size={24} color={colors.text} />
         </Pressable>
         <Progress />
@@ -103,7 +119,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: spacing.sm,
     right: spacing.sm,
-    bottom: layout.tabBarHeight + spacing.sm,
     height: layout.miniPlayerHeight,
   },
   bar: {
@@ -120,12 +135,35 @@ const styles = StyleSheet.create({
   },
   tint: { backgroundColor: 'rgba(44,44,48,0.72)' },
   info: { flex: 1, minWidth: 0, height: '100%' },
-  infoPress: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: spacing.sm },
-  art: { width: 44, height: 44, borderRadius: radii.listArt, backgroundColor: colors.raised, overflow: 'hidden' },
+  infoPress: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingLeft: spacing.sm,
+  },
+  art: {
+    width: 44,
+    height: 44,
+    borderRadius: radii.listArt,
+    backgroundColor: colors.raised,
+    overflow: 'hidden',
+  },
   text: { flex: 1, minWidth: 0 },
   track: { ...type.rowTitle, fontSize: 15, color: colors.text },
   sub: { ...type.caption, color: colors.secondary },
   ph: { borderRadius: 4, backgroundColor: colors.raised },
-  btn: { width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' },
-  progress: { position: 'absolute', left: 0, bottom: 0, height: 2, backgroundColor: colors.accent },
+  btn: {
+    width: layout.minTouch,
+    height: layout.minTouch,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  progress: {
+    position: 'absolute',
+    left: 0,
+    bottom: 0,
+    height: 2,
+    backgroundColor: colors.accent,
+  },
 });

@@ -5,10 +5,10 @@ import type { ListingStatus } from '../../model/types';
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 
-async function setup(status: ListingStatus | Error = 'for_sale') {
+async function setup(status: ListingStatus | Error | null = 'for_sale') {
   const store = createMemoryStore();
   await store.upsertListings([listing(1, ['a', 'b']), listing(2, ['c'])]);
-  const calls = { buy: [] as number[], skip: [] as number[], toast: [] as string[], haptic: 0 };
+  const calls = { buy: [] as number[], skip: [] as number[], toast: [] as string[], undo: [] as (() => void)[], haptic: 0 };
   const liked = new Set<number>();
   const triage = createTriage({
     store,
@@ -19,7 +19,10 @@ async function setup(status: ListingStatus | Error = 'for_sale') {
     },
     openBuy: (id) => calls.buy.push(id),
     skipRelease: (id) => calls.skip.push(id),
-    toast: (t) => calls.toast.push(t),
+    toast: (t, action) => {
+      calls.toast.push(t);
+      if (action) calls.undo.push(action.onPress);
+    },
     haptic: () => void calls.haptic++,
   });
   return { store, calls, liked, triage };
@@ -53,6 +56,24 @@ describe('triage', () => {
     await flush();
     expect((await store.listPassed()).map((p) => p.releaseId)).toEqual([10]);
     expect(calls.skip).toEqual([10]);
+    expect(calls.toast).toEqual(['Passed']);
+    expect(calls.haptic).toBe(1);
+  });
+
+  it('undoing a pass puts the release back', async () => {
+    const { store, triage, calls } = await setup();
+    triage.pass(10);
+    await flush();
+    calls.undo[0]();
+    await flush();
+    expect(await store.listPassed()).toEqual([]);
+  });
+
+  it('buy opens the listing when no status check is due', async () => {
+    const { triage, calls } = await setup(null);
+    triage.buy(1);
+    await flush();
+    expect(calls.buy).toEqual([1]);
   });
 
   it('buy opens the listing when it is still for sale', async () => {

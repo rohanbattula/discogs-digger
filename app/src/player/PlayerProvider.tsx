@@ -15,9 +15,14 @@ import {
 import { AppState } from 'react-native';
 import { PLAYER_STATES, type YoutubeIframeRef } from 'react-native-youtube-iframe';
 
+import { perf } from '../perf/perf';
 import {
+  CurrentKeyContext,
+  CurrentListingIdContext,
+  HasCurrentContext,
   noopTriage,
   PlayerActionsContext,
+  PreloadedContext,
   PlayerStateContext,
   TriageContext,
   VideoFrameContext,
@@ -32,12 +37,15 @@ import { initialPlayerState, playerReducer } from './reducer';
 
 const KEEP_AWAKE_TAG = 'digger-player';
 const PREFETCH_AHEAD = 2;
+const TAP_MARK = 'tap-to-audio';
 
 /** What the persistent host (PlayerHost) needs from the provider. */
 export interface PlayerInternals {
   playerRef: React.MutableRefObject<YoutubeIframeRef | null>;
   onChangeState(state: PLAYER_STATES): void;
   onError(error: string): void;
+  /** The host reports which next video is buffered (null: none). */
+  setPreloaded(videoId: string | null): void;
 }
 
 export const PlayerInternalsContext = createContext<PlayerInternals | null>(null);
@@ -50,6 +58,10 @@ interface Props {
   skimStartPercent?: number;
   /** Skim: advance after this many seconds (Settings, wave 2). */
   skimAdvanceSeconds?: number;
+  /** Settings: start every new queue with skim on. */
+  skimByDefault?: boolean;
+  /** Settings: keep the screen awake while playing (FR-5.6). */
+  keepAwake?: boolean;
 }
 
 function useLatest<T>(value: T) {
@@ -70,10 +82,14 @@ export function PlayerProvider({
   triage = noopTriage,
   skimStartPercent = 30,
   skimAdvanceSeconds = 20,
+  skimByDefault = false,
+  keepAwake = true,
 }: Props) {
   const [state, dispatch] = useReducer(playerReducer, initialPlayerState);
   const [frame, setFrame] = useState<VideoFrame | null>(null);
+  const [preloaded, setPreloaded] = useState<string | null>(null);
   const stateRef = useLatest(state);
+  const skimDefaultRef = useLatest(skimByDefault);
   const eventsRef = useLatest(events);
   const skimRef = useLatest({ start: skimStartPercent, advance: skimAdvanceSeconds });
   const playerRef = useRef<YoutubeIframeRef | null>(null);
@@ -130,9 +146,9 @@ export function PlayerProvider({
 
   // FR-5.6: awake only while playing.
   useEffect(() => {
-    if (state.playing) activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
+    if (state.playing && keepAwake) activateKeepAwakeAsync(KEEP_AWAKE_TAG).catch(() => {});
     else deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {});
-  }, [state.playing]);
+  }, [state.playing, keepAwake]);
   useEffect(() => () => void deactivateKeepAwake(KEEP_AWAKE_TAG).catch(() => {}), []);
 
   // FR-5.9: artwork of the next items is already cached when they start.
@@ -206,6 +222,7 @@ export function PlayerProvider({
             dispatch({ type: 'started' });
             if (cur && startedKey.current !== cur.key) {
               startedKey.current = cur.key;
+              perf.measure('Tap to audio', TAP_MARK);
               eventsRef.current?.onPlayed?.(cur.listingId, cur.video.id);
               if (s.skim) void applySkim(cur.key);
             }
@@ -224,6 +241,7 @@ export function PlayerProvider({
             break;
         }
       },
+      setPreloaded,
       onError() {
         const s = stateRef.current;
         const cur = s.index >= 0 ? s.items[s.index] : undefined;
@@ -238,13 +256,17 @@ export function PlayerProvider({
   );
 
   const actions = useMemo<PlayerActions>(() => {
-    const playQueue: PlayerActions['playQueue'] = (items, options) =>
+    const playQueue: PlayerActions['playQueue'] = (items, options) => {
+      perf.mark(TAP_MARK);
       dispatch({
         type: 'load',
         items,
         startKey: options?.startKey,
         shuffle: options?.shuffle ?? stateRef.current.shuffle,
+        skim: skimDefaultRef.current,
+        source: options?.source,
       });
+    };
     return {
       playQueue,
       playListing: (listing) => playQueue(listingToQueueItems(listing), { shuffle: false }),
@@ -255,10 +277,12 @@ export function PlayerProvider({
       toggle: () => dispatch({ type: stateRef.current.playing ? 'pause' : 'play' }),
       next: () => {
         buzz();
+        perf.mark(TAP_MARK);
         dispatch({ type: 'next' });
       },
       nextRelease: () => {
         buzz();
+        perf.mark(TAP_MARK);
         dispatch({ type: 'nextRelease' });
       },
       previous: () => {
@@ -279,20 +303,27 @@ export function PlayerProvider({
         lastPosition.current = seconds;
         skimBase.current = seconds;
       },
-      jumpTo: (key) => dispatch({ type: 'jump', key }),
+      jumpTo: (key) => {
+        perf.mark(TAP_MARK);
+        dispatch({ type: 'jump', key });
+      },
       remove: (key) => dispatch({ type: 'remove', key }),
       setShuffle: (on) => dispatch({ type: 'shuffle', on }),
       setSkim: (on) => {
         dispatch({ type: 'skim', on });
         if (on) void getPosition().then((p) => (skimBase.current = p));
       },
+      setRepeat: (on) => dispatch({ type: 'repeat', on }),
+      removeRelease: (releaseId) => dispatch({ type: 'removeRelease', releaseId }),
+      removeListing: (listingId) => dispatch({ type: 'removeListing', listingId }),
+      moveRecord: (from, to) => dispatch({ type: 'moveRecord', from, to }),
       setVideoMode: (on) => dispatch({ type: 'videoMode', on }),
       setVideoFrame: setFrame,
       stop: () => dispatch({ type: 'clear' }),
       getPosition,
       getDuration,
     };
-  }, [getDuration, getPosition, stateRef]);
+  }, [getDuration, getPosition, stateRef, skimDefaultRef]);
 
   const value = useMemo<PlayerContextState>(
     () => ({ ...state, current, skimStartPercent, skimAdvanceSeconds }),
@@ -304,7 +335,15 @@ export function PlayerProvider({
       <PlayerStateContext.Provider value={value}>
         <PlayerInternalsContext.Provider value={internals}>
           <VideoFrameContext.Provider value={frame}>
-            <TriageContext.Provider value={triage}>{children}</TriageContext.Provider>
+            <CurrentListingIdContext.Provider value={current?.listingId ?? null}>
+              <CurrentKeyContext.Provider value={current?.key ?? null}>
+                <HasCurrentContext.Provider value={current !== null}>
+                  <PreloadedContext.Provider value={preloaded}>
+                    <TriageContext.Provider value={triage}>{children}</TriageContext.Provider>
+                  </PreloadedContext.Provider>
+                </HasCurrentContext.Provider>
+              </CurrentKeyContext.Provider>
+            </CurrentListingIdContext.Provider>
           </VideoFrameContext.Provider>
         </PlayerInternalsContext.Provider>
       </PlayerStateContext.Provider>

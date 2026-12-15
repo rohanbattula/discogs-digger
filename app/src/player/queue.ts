@@ -26,8 +26,8 @@ export function listingsToQueue(listings: Listing[]): QueueItem[] {
   return listings.filter((l) => !l.noAudio).flatMap(listingToQueueItems);
 }
 
-/** Groups consecutive items of one listing. */
-function groupByListing(items: QueueItem[]): QueueItem[][] {
+/** Groups consecutive items of one listing (one record each). */
+export function groupByListing(items: QueueItem[]): QueueItem[][] {
   const groups: QueueItem[][] = [];
   for (const item of items) {
     const last = groups[groups.length - 1];
@@ -65,14 +65,31 @@ export function reorderUpcoming(
   rng?: () => number,
 ): QueueItem[] {
   if (items.length === 0) return items;
-  const cur = items[index];
-  let end = index + 1;
-  while (end < items.length && items[end].listingId === cur.listingId) end++;
+  const end = afterCurrentRecord(items, index);
   const head = items.slice(0, end);
   const tail = items.slice(end);
   if (shuffle) return [...head, ...shuffleByRelease(tail, rng)];
   const left = new Set(tail.map((t) => t.key));
   return [...head, ...original.filter((o) => left.has(o.key))];
+}
+
+/** Index of the first item after the current record. */
+export function afterCurrentRecord(items: QueueItem[], index: number): number {
+  const cur = items[index];
+  if (!cur) return items.length;
+  let end = index + 1;
+  while (end < items.length && items[end].listingId === cur.listingId) end++;
+  return end;
+}
+
+/** Moves one up-next record (indexes count records after the current one). */
+export function moveRecord(items: QueueItem[], index: number, from: number, to: number): QueueItem[] {
+  const end = afterCurrentRecord(items, index);
+  const groups = groupByListing(items.slice(end));
+  if (from === to || from < 0 || to < 0 || from >= groups.length || to >= groups.length) return items;
+  const [moved] = groups.splice(from, 1);
+  groups.splice(to, 0, moved);
+  return [...items.slice(0, end), ...groups.flat()];
 }
 
 export function nextIndex(items: QueueItem[], index: number): number | null {

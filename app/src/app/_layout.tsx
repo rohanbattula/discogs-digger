@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from '../auth/AuthContext';
+import { MiniPlayerSlot } from '../components/MiniPlayerSlot';
 import { ExpiredModal } from '../components/ExpiredModal';
 import { PerfOverlay } from '../perf/PerfOverlay';
 import { FxProvider } from '../fx';
@@ -45,30 +46,43 @@ function SignOutCleanup() {
 function Routes() {
   const { state, ready } = useAuth();
   // An expired or re-signing-in session keeps its screens mounted (FR-1.5).
-  const hasSession = state.status === 'signedIn' || state.status === 'expired' || (state.status === 'signingIn' && state.username !== undefined);
+  const hasSession =
+    state.status === 'signedIn' ||
+    state.status === 'expired' ||
+    (state.status === 'signingIn' && state.username !== undefined);
 
   useEffect(() => {
     if (ready) SplashScreen.hideAsync();
   }, [ready]);
-  if (!ready) return null;
 
+  // The player mounts at launch, before auth settles, so YouTube's iframe
+  // and API are loaded before the first Play (NFR-8.2). Positions in the
+  // fragment stay fixed so it never remounts.
   return (
     <>
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-        <Stack.Protected guard={hasSession}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="seller/[username]" />
-          <Stack.Screen name="add-seller" options={{ presentation: 'modal', gestureEnabled: true }} />
-          <Stack.Screen name="now-playing" options={SHEET} />
-          <Stack.Screen name="queue" options={SHEET} />
-          <Stack.Screen name="release/[id]" />
-          <Stack.Screen name="buy/[listingId]" options={{ presentation: 'modal', gestureEnabled: true }} />
-        </Stack.Protected>
-        <Stack.Protected guard={!hasSession}>
-          <Stack.Screen name="sign-in" />
-        </Stack.Protected>
-      </Stack>
+      {ready ? (
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+          }}
+        >
+          <Stack.Protected guard={hasSession}>
+            <Stack.Screen name="(tabs)" />
+            <Stack.Screen name="seller/[username]" />
+            <Stack.Screen name="add-seller" options={{ presentation: 'modal', gestureEnabled: true }} />
+            <Stack.Screen name="now-playing" options={SHEET} />
+            <Stack.Screen name="queue" options={SHEET} />
+            <Stack.Screen name="release/[id]" />
+            <Stack.Screen name="buy/[listingId]" options={{ presentation: 'modal', gestureEnabled: true }} />
+          </Stack.Protected>
+          <Stack.Protected guard={!hasSession}>
+            <Stack.Screen name="sign-in" />
+          </Stack.Protected>
+        </Stack>
+      ) : null}
       <PlayerHost />
+      <MiniPlayerSlot />
       <ExpiredModal />
     </>
   );

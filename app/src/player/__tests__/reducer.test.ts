@@ -91,4 +91,36 @@ describe('playerReducer', () => {
     const s = run(loaded, { type: 'videoMode', on: true }, { type: 'skim', on: true }, { type: 'clear' });
     expect(s).toMatchObject({ videoMode: true, skim: true, items: [], index: -1 });
   });
+
+  it('removing a release drops all its items and moves on when it was playing', () => {
+    const s = run(loaded, { type: 'started' }, { type: 'removeRelease', releaseId: 10 });
+    expect(keys(s.items)).toEqual(['2:b1', '2:b2', '2:b3', '3:c1']);
+    expect(s).toMatchObject({ index: 0, playing: true, loading: true });
+  });
+
+  it('removing a queued release leaves the current track alone', () => {
+    const s = run(loaded, { type: 'goto', index: 1 }, { type: 'removeRelease', releaseId: 20 });
+    expect(keys(s.items)).toEqual(['1:a1', '1:a2', '3:c1']);
+    expect(s.items[s.index].key).toBe('1:a2');
+  });
+
+  it('removing the last release leaves nothing to play', () => {
+    const s = run(loaded, { type: 'goto', index: 5 }, { type: 'removeListing', listingId: 3 });
+    expect(s).toMatchObject({ index: 4, playing: false });
+  });
+
+  it('repeat wraps to the first item at the end', () => {
+    const s = run(loaded, { type: 'repeat', on: true }, { type: 'goto', index: 5 }, { type: 'next' });
+    expect(s).toMatchObject({ index: 0, playing: true });
+  });
+
+  it('moves an up-next record', () => {
+    const s = run(loaded, { type: 'moveRecord', from: 1, to: 0 });
+    expect(keys(s.items)).toEqual(['1:a1', '1:a2', '3:c1', '2:b1', '2:b2', '2:b3']);
+  });
+
+  it('a load can start with skim on and remembers its source', () => {
+    const s = run(initialPlayerState, { type: 'load', items, shuffle: false, skim: true, source: 'Dub' });
+    expect(s).toMatchObject({ skim: true, source: 'Dub' });
+  });
 });

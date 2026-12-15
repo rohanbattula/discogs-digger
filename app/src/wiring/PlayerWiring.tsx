@@ -3,12 +3,14 @@ import { router } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
-import { PlayerProvider, usePlayerActions, usePlayerState } from '../player';
+import { openListing } from '../browser/openListing';
+import { PlayerProvider, useCurrentListingId, usePlayerActions } from '../player';
 import { useData } from '../sellers/SellersContext';
 import { useSettings } from '../settings/SettingsProvider';
-import { checkListingStatus } from '../sync/status';
+import { checkIfGone } from '../sync/status';
 import { useToast } from '../ui/ToastProvider';
-import { createPlayerEvents, createTriage } from './triage';
+import { LikedContext, LikedSet } from './liked';
+import { createPlayerEvents, createTriage, SOLD_TEXT } from './triage';
 
 type SkipRelease = (releaseId: number) => void;
 interface SkipHolder {
@@ -29,14 +31,28 @@ function createSkipHolder(): SkipHolder {
 /** Lets the triage handlers, built outside the player, reach the player's actions. */
 function PlayerBridge({ holder }: { holder: SkipHolder }) {
   const actions = usePlayerActions();
-  const { current } = usePlayerState();
-  const releaseId = current?.releaseId ?? null;
+  const { store } = useData();
+  const { client } = useAuth();
+  const toast = useToast();
+  const listingId = useCurrentListingId();
+
   useEffect(() => {
-    // Pass moves on only when the passed release is the one playing.
-    holder.set((id) => {
-      if (id === releaseId) actions.nextRelease();
-    });
-  }, [holder, actions, releaseId]);
+    holder.set((releaseId) => actions.removeRelease(releaseId));
+  }, [holder, actions]);
+
+  // When a record comes up, make sure it is still for sale; if not, say so and skip it.
+  useEffect(() => {
+    if (listingId === null) return;
+    const abort = new AbortController();
+    void checkIfGone(store, client, listingId, abort.signal)
+      .then((status) => {
+        if (abort.signal.aborted || (status !== 'sold' && status !== 'removed')) return;
+        toast.show(SOLD_TEXT[status]);
+        actions.removeListing(listingId);
+      })
+      .catch(() => {});
+    return () => abort.abort();
+  }, [listingId, store, client, toast, actions]);
   return null;
 }
 
@@ -46,10 +62,11 @@ function PlayerBridge({ holder }: { holder: SkipHolder }) {
  */
 export function PlayerWiring({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
+  const { openListingsIn } = settings;
   const toast = useToast();
   const { store } = useData();
   const { client } = useAuth();
-  const [liked] = useState(() => new Set<number>());
+  const [liked] = useState(() => new LikedSet());
   const [skip] = useState(createSkipHolder);
 
   // `liked` mirrors the Crate so isLiked can answer synchronously.
@@ -58,8 +75,7 @@ export function PlayerWiring({ children }: { children: ReactNode }) {
     const load = () =>
       void store.listCrate().then((items) => {
         if (!alive) return;
-        liked.clear();
-        for (const i of items) liked.add(i.listingId);
+        liked.replace(items.map((i) => i.listingId));
       });
     load();
     const unsub = store.subscribe('crate', load);
@@ -74,13 +90,13 @@ export function PlayerWiring({ children }: { children: ReactNode }) {
       createTriage({
         store,
         liked,
-        checkStatus: (id) => checkListingStatus(store, client, id),
-        openBuy: (id) => router.push({ pathname: '/buy/[listingId]', params: { listingId: String(id) } }),
+        checkStatus: (id) => checkIfGone(store, client, id),
+        openBuy: (id) => openListing(router, id, openListingsIn),
         skipRelease: (id) => skip.run(id),
-        toast: (text) => toast.show(text),
+        toast: (text, action) => toast.show(text, { action }),
         haptic: () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {}),
       }),
-    [store, client, liked, skip, toast],
+    [store, client, liked, skip, toast, openListingsIn],
   );
   const events = useMemo(() => createPlayerEvents({ store, toast: (text) => toast.show(text) }), [store, toast]);
 
@@ -90,9 +106,13 @@ export function PlayerWiring({ children }: { children: ReactNode }) {
       events={events}
       skimStartPercent={settings.skimStartPercent}
       skimAdvanceSeconds={settings.skimSeconds}
+      skimByDefault={settings.skimByDefault}
+      keepAwake={settings.keepAwake}
     >
-      <PlayerBridge holder={skip} />
-      {children}
+      <LikedContext.Provider value={liked}>
+        <PlayerBridge holder={skip} />
+        {children}
+      </LikedContext.Provider>
     </PlayerProvider>
   );
 }

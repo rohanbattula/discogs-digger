@@ -13,7 +13,7 @@ export const colors = {
   warning: '#FFD24D',
   onWarning: '#1F1800',
   error: '#FF7A7A',
-  tabBar: 'rgba(24,24,27,0.88)',
+  tabBar: 'rgba(24,24,27,0.72)',
 } as const;
 
 export const type = {

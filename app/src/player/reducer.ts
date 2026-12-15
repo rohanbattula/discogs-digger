@@ -2,6 +2,7 @@ import type { QueueItem } from '../model/types';
 import {
   buildQueue,
   indexOfKey,
+  moveRecord,
   nextIndex,
   nextReleaseIndex,
   removeItem,
@@ -22,6 +23,10 @@ export interface PlayerState {
   videoMode: boolean;
   shuffle: boolean;
   skim: boolean;
+  /** Start over when the queue ends. */
+  repeat: boolean;
+  /** Where the queue came from (a dig name or seller), if the caller said. */
+  source: string | null;
   /** Bumped on each (re)start of the current item, so a repeat of the same video restarts. */
   startCount: number;
 }
@@ -35,11 +40,22 @@ export const initialPlayerState: PlayerState = {
   videoMode: false,
   shuffle: false,
   skim: false,
+  repeat: false,
+  source: null,
   startCount: 0,
 };
 
 export type PlayerAction =
-  | { type: 'load'; items: QueueItem[]; startKey?: string; shuffle: boolean; rng?: () => number }
+  | {
+      type: 'load';
+      items: QueueItem[];
+      startKey?: string;
+      shuffle: boolean;
+      /** Start this queue with skim on (Settings: skim by default). */
+      skim?: boolean;
+      source?: string;
+      rng?: () => number;
+    }
   | { type: 'jump'; key: string }
   | { type: 'next' }
   | { type: 'nextRelease' }
@@ -53,16 +69,42 @@ export type PlayerAction =
   | { type: 'videoMode'; on: boolean }
   | { type: 'shuffle'; on: boolean; rng?: () => number }
   | { type: 'skim'; on: boolean }
+  | { type: 'repeat'; on: boolean }
+  | { type: 'removeRelease'; releaseId: number }
+  | { type: 'removeListing'; listingId: number }
+  | { type: 'moveRecord'; from: number; to: number }
   | { type: 'clear' };
 
 function moveTo(s: PlayerState, index: number): PlayerState {
   return { ...s, index, playing: true, loading: true, startCount: s.startCount + 1 };
 }
 
+/** Drops every item matching `drop`; the current one is replaced by what follows it. */
+function dropWhere(s: PlayerState, drop: (i: QueueItem) => boolean): PlayerState {
+  const kept = s.items.filter((i) => !drop(i));
+  if (kept.length === s.items.length) return s;
+  const original = s.original.filter((i) => !drop(i));
+  if (kept.length === 0) return { ...s, items: [], original: [], index: -1, playing: false, loading: false };
+  const cur = s.items[s.index];
+  if (cur && !drop(cur)) return { ...s, items: kept, original, index: kept.indexOf(cur) };
+  let before = 0;
+  for (let i = 0; i < s.index; i++) if (!drop(s.items[i])) before++;
+  // Nothing follows: stop on the last item that is left.
+  if (before >= kept.length) return { ...s, items: kept, original, index: kept.length - 1, playing: false, loading: false };
+  return { ...s, items: kept, original, index: before, loading: s.playing, startCount: s.startCount + 1 };
+}
+
+/** The end of the queue: wrap to the start with repeat on, otherwise stop. */
+function atEnd(s: PlayerState): PlayerState {
+  return s.repeat && s.items.length > 0 ? moveTo(s, 0) : { ...s, playing: false, loading: false };
+}
+
 export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
   switch (a.type) {
     case 'load': {
-      if (a.items.length === 0) return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, shuffle: a.shuffle };
+      if (a.items.length === 0) {
+        return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, repeat: s.repeat, shuffle: a.shuffle };
+      }
       let order = a.items;
       let index = 0;
       if (a.shuffle) {
@@ -82,6 +124,8 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
         original: a.items,
         index,
         shuffle: a.shuffle,
+        skim: a.skim ? true : s.skim,
+        source: a.source ?? null,
         playing: true,
         loading: true,
         startCount: s.startCount + 1,
@@ -96,11 +140,11 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
     case 'next': {
       const n = nextIndex(s.items, s.index);
       // At the end the queue stops on the last item.
-      return n === null ? { ...s, playing: false, loading: false } : moveTo(s, n);
+      return n === null ? atEnd(s) : moveTo(s, n);
     }
     case 'nextRelease': {
       const n = nextReleaseIndex(s.items, s.index);
-      return n === null ? { ...s, playing: false, loading: false } : moveTo(s, n);
+      return n === null ? atEnd(s) : moveTo(s, n);
     }
     case 'restart':
       return s.index < 0 ? s : { ...s, playing: true, startCount: s.startCount + 1 };
@@ -141,7 +185,15 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
     }
     case 'skim':
       return { ...s, skim: a.on };
+    case 'repeat':
+      return { ...s, repeat: a.on };
+    case 'removeRelease':
+      return dropWhere(s, (i) => i.releaseId === a.releaseId);
+    case 'removeListing':
+      return dropWhere(s, (i) => i.listingId === a.listingId);
+    case 'moveRecord':
+      return s.index < 0 ? s : { ...s, items: moveRecord(s.items, s.index, a.from, a.to) };
     case 'clear':
-      return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, shuffle: s.shuffle };
+      return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, repeat: s.repeat, shuffle: s.shuffle };
   }
 }
