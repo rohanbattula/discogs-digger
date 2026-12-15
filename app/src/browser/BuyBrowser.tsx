@@ -14,9 +14,10 @@ interface Props {
   onClose: () => void;
 }
 
-function ToolButton({ label, onPress, disabled, tint }: { label: string; onPress: () => void; disabled?: boolean; tint?: string }) {
+function ToolButton({ label, onPress, disabled, tint, testID }: { label: string; onPress: () => void; disabled?: boolean; tint?: string; testID?: string }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={disabled}
@@ -50,8 +51,9 @@ export function BuyBrowser({ url, onClose }: Props) {
   const insets = useSafeAreaInsets();
   const web = useRef<WebViewHandle>(null);
   const [uri, setUri] = useState(url);
-  const [nav, setNav] = useState<Pick<WebViewNavigation, 'canGoBack' | 'url' | 'title' | 'loading'>>({
+  const [nav, setNav] = useState<Pick<WebViewNavigation, 'canGoBack' | 'canGoForward' | 'url' | 'title' | 'loading'>>({
     canGoBack: false,
+    canGoForward: false,
     url,
     title: '',
     loading: true,
@@ -71,11 +73,11 @@ export function BuyBrowser({ url, onClose }: Props) {
           borderBottomColor: colors.hairline,
         }}
       >
-        <ToolButton label="Close" onPress={onClose} tint={colors.accent} />
+        <ToolButton testID="buy-close" label="Close" onPress={onClose} tint={colors.accent} />
         <Text numberOfLines={1} style={[type.caption, { flex: 1, textAlign: 'center', color: colors.secondary }]}>
           {nav.title || 'discogs.com'}
         </Text>
-        <ToolButton label="Cart" onPress={() => setUri(CART_URL)} />
+        <ToolButton testID="buy-reload" label="Reload" onPress={() => web.current?.reload()} />
       </View>
       <View style={{ flex: 1 }}>
         <WebView
@@ -86,7 +88,7 @@ export function BuyBrowser({ url, onClose }: Props) {
           domStorageEnabled
           allowsBackForwardNavigationGestures
           setSupportMultipleWindows={false}
-          onNavigationStateChange={(s) => setNav({ canGoBack: s.canGoBack, url: s.url, title: s.title, loading: s.loading })}
+          onNavigationStateChange={(s) => setNav({ canGoBack: s.canGoBack, canGoForward: s.canGoForward, url: s.url, title: s.title, loading: s.loading })}
           style={{ flex: 1, backgroundColor: colors.bg }}
         />
         {nav.loading && (
@@ -94,6 +96,7 @@ export function BuyBrowser({ url, onClose }: Props) {
         )}
       </View>
       <Pressable
+        testID="buy-safari-view"
         accessibilityRole="button"
         onPress={() => void WebBrowser.openBrowserAsync(current())}
         style={{ minHeight: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}
@@ -110,10 +113,10 @@ export function BuyBrowser({ url, onClose }: Props) {
           backgroundColor: colors.surface,
         }}
       >
-        <ToolButton label="Back" disabled={!nav.canGoBack} onPress={() => web.current?.goBack()} />
-        <ToolButton label="Reload" onPress={() => web.current?.reload()} />
-        <ToolButton label="Open cart" onPress={() => setUri(CART_URL)} />
-        <ToolButton label="Open in Safari" onPress={() => void Linking.openURL(current())} />
+        <ToolButton testID="buy-back" label="Back" disabled={!nav.canGoBack} onPress={() => web.current?.goBack()} />
+        <ToolButton testID="buy-forward" label="Forward" disabled={!nav.canGoForward} onPress={() => web.current?.goForward()} />
+        <ToolButton testID="buy-cart" label="Open cart" onPress={() => setUri(CART_URL)} />
+        <ToolButton testID="buy-open-safari" label="Open in Safari" onPress={() => void Linking.openURL(current())} />
       </View>
     </View>
   );

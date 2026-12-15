@@ -14,9 +14,10 @@ export function Section({ title, children }: PropsWithChildren<{ title: string }
   );
 }
 
-export function Row({ label, children, last }: { label: string; children?: ReactNode; last?: boolean }) {
+export function Row({ label, children, last, testID }: { label: string; children?: ReactNode; last?: boolean; testID?: string }) {
   return (
     <View
+      testID={testID}
       style={{
         minHeight: 52,
         flexDirection: 'row',
@@ -63,7 +64,9 @@ export function Stepper({
   step,
   onChange,
   last,
+  testID,
 }: {
+  testID?: string;
   label: string;
   value: number;
   unit: string;
@@ -74,7 +77,7 @@ export function Stepper({
   last?: boolean;
 }) {
   return (
-    <Row label={label} last={last}>
+    <Row label={label} last={last} testID={testID}>
       <View accessible accessibilityRole="adjustable" accessibilityLabel={label} accessibilityValue={{ min, max, now: value, text: `${value}${unit}` }} style={{ flexDirection: 'row', alignItems: 'center' }}>
         <StepButton label="−" accessibilityLabel={`Decrease ${label}`} disabled={value <= min} onPress={() => onChange(Math.max(min, value - step))} />
         <Text style={[type.body, { color: colors.text, minWidth: 56, textAlign: 'center' }]}>
@@ -87,7 +90,7 @@ export function Stepper({
   );
 }
 
-export function Segmented<T extends string>({ options, value, onChange }: { options: readonly T[]; value: T; onChange: (v: T) => void }) {
+export function Segmented<T extends string>({ options, value, onChange, testID }: { options: readonly T[]; value: T; onChange: (v: T) => void; testID?: string }) {
   return (
     <View style={{ flexDirection: 'row', backgroundColor: colors.raised, borderRadius: radii.button, padding: 2 }}>
       {options.map((o) => {
@@ -95,6 +98,7 @@ export function Segmented<T extends string>({ options, value, onChange }: { opti
         return (
           <Pressable
             key={o}
+            testID={testID ? `${testID}-${o}` : undefined}
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o)}

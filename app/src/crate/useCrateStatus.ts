@@ -1,21 +1,32 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
 import type { CrateItem } from '../db';
 import type { ListingStatus } from '../model/types';
 import { useData } from '../sellers/SellersContext';
-import { checkListingStatus } from '../sync/status';
+import { checkIfGone } from '../sync/status';
 import { runStatusChecks } from './statusChecks';
+
+export interface CrateStatus {
+  /** What the checks found. */
+  found: ReadonlyMap<number, ListingStatus>;
+  /** How many checks failed and are waiting for a retry (NFR-14). */
+  failed: number;
+  /** Checks the failed ones again. */
+  retry(): void;
+}
 
 /**
  * FR-6.3: when the Crate opens, check each record's status in the
- * background, newest first, through the shared queue. Returns what the
- * checks found; each id is checked once per session.
+ * background, newest first, through the shared queue. Each id is checked
+ * once per session; the sync's gating decides whether Discogs is asked at all.
  */
-export function useCrateStatus(items: CrateItem[], active: boolean): ReadonlyMap<number, ListingStatus> {
+export function useCrateStatus(items: CrateItem[], active: boolean): CrateStatus {
   const { store } = useData();
   const { client } = useAuth();
   const [found, setFound] = useState<ReadonlyMap<number, ListingStatus>>(new Map());
+  const [failedIds, setFailedIds] = useState<ReadonlySet<number>>(new Set());
+  const [attempt, setAttempt] = useState(0);
   const [checked] = useState(() => new Set<number>());
   const key = useMemo(
     () =>
@@ -35,14 +46,24 @@ export function useCrateStatus(items: CrateItem[], active: boolean): ReadonlyMap
       ids,
       signal: ac.signal,
       check: async (id, signal) => {
-        const status = await checkListingStatus(store, client, id, signal);
+        const status = (await checkIfGone(store, client, id, signal)) ?? 'unknown';
         checked.add(id);
         return status;
       },
-      onResult: (id, status) => setFound((prev) => new Map(prev).set(id, status)),
+      onResult: (id, status) => {
+        setFailedIds((prev) => {
+          if (!prev.has(id)) return prev;
+          const next = new Set(prev);
+          next.delete(id);
+          return next;
+        });
+        if (status !== 'unknown') setFound((prev) => new Map(prev).set(id, status));
+      },
+      onError: (id) => setFailedIds((prev) => new Set(prev).add(id)),
     });
     return () => ac.abort();
-  }, [active, key, store, client, checked]);
+  }, [active, key, store, client, checked, attempt]);
 
-  return found;
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { found, failed: failedIds.size, retry };
 }

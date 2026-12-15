@@ -3,6 +3,7 @@ export type { BannerSpec } from './BannerProvider';
 export { EmptyState } from './EmptyState';
 export { FullScreenError } from './FullScreenError';
 export { InlineError } from './InlineError';
+export { RowSkeleton, RowSkeletons } from './RowSkeleton';
 export { RateLimitBanner } from './RateLimitBanner';
 export { Skeleton, SkeletonArtwork, SkeletonChip, SkeletonText } from './Skeleton';
 export { ToastProvider, useToast } from './ToastProvider';

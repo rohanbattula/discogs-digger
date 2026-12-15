@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useAuth } from '../../auth/AuthContext';
-import { addToWantlist } from '../../discogs/client';
+import { useBuy } from '../../browser/useBuy';
+import { useData } from '../../sellers/SellersContext';
+import { useWantlist } from '../../ui/useWantlist';
 import { convert } from '../../fx/rates';
 import { useFx } from '../../fx';
 import type { Listing } from '../../model/types';
@@ -13,19 +15,26 @@ import { perf } from '../../perf/perf';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { FullScreenError } from '../../ui/FullScreenError';
-import { releaseQuery, type ReleaseDetail } from '../../ui/release';
+import { emptyRelease, knownRelease, releaseQuery, type ReleaseDetail } from '../../ui/release';
 import { ReleaseDetailSkeleton } from '../../ui/ReleaseDetailSkeleton';
 import { ReleaseDetailView } from '../../ui/ReleaseDetailView';
 import { useDelayedFlag } from '../../ui/useDelayedFlag';
 import { useToast } from '../../ui/ToastProvider';
 import { useReleaseListings } from '../../wiring';
-import { usePlayerActions, useTriage } from '../../player';
+import { usePlayerActions } from '../../player';
 
 /**
  * Plays a video of this release through one of the tracked copies, so the
  * player's Like, Pass and Buy have a listing to act on. Without a tracked
  * copy there is nothing to attach them to, so the play buttons are hidden.
  */
+function videosOf(detail: ReleaseDetail) {
+  return [
+    ...detail.tracklist.flatMap((t) => (t.videoId ? [{ id: t.videoId, title: t.title }] : [])),
+    ...detail.otherVideos.map((v) => ({ id: v.videoId, title: v.title })),
+  ];
+}
+
 function playerFor(
   detail: ReleaseDetail,
   copies: Listing[],
@@ -33,10 +42,7 @@ function playerFor(
 ): ((videoId: string) => void) | undefined {
   const host = copies[0];
   if (!host) return undefined;
-  const videos = [
-    ...detail.tracklist.flatMap((t) => (t.videoId ? [{ id: t.videoId, title: t.title }] : [])),
-    ...detail.otherVideos.map((v) => ({ id: v.videoId, title: v.title })),
-  ];
+  const videos = videosOf(detail);
   return (videoId) => {
     const own = copies.find((l) => l.release?.videos.some((v) => v.id === videoId));
     if (own) return play(own, videoId);
@@ -53,12 +59,14 @@ export default function ReleaseScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const { client, state } = useAuth();
+  const { store } = useData();
 
-  const base = releaseQuery(client, releaseId);
+  const base = releaseQuery(client, releaseId, store);
   const query = useQuery({
     ...base,
     enabled: valid,
-    queryFn: () => perf.time(`GET /releases/${releaseId}`, 'fetch', base.queryFn),
+    // TanStack's signal cancels the request when the screen closes (NFR-11).
+    queryFn: (ctx) => perf.time(`GET /releases/${releaseId}`, 'fetch', () => base.queryFn({ signal: ctx.signal })),
   });
   const { currency, rates } = useFx();
   const copies = useReleaseListings(releaseId);
@@ -67,10 +75,11 @@ export default function ReleaseScreen() {
     [copies, currency, rates],
   );
   const actions = usePlayerActions();
-  const triage = useTriage();
+  const buy = useBuy();
   const toast = useToast();
-  const username = state.status === 'signedOut' ? '' : state.username;
-  const [wanted, setWanted] = useState(false);
+  const username = (state.status === 'signedOut' ? '' : state.username) ?? '';
+  const wantlist = useWantlist(releaseId, username);
+  const cheapest = otherListings[0];
 
   const showSkeleton = useDelayedFlag(150, query.isPending && valid);
 
@@ -81,28 +90,41 @@ export default function ReleaseScreen() {
     body = <FullScreenError title="Release not found" actionLabel="Back" onAction={back} />;
   } else if (query.data) {
     const playVideo = playerFor(query.data, otherListings, actions.playVideo);
+    const firstVideo = videosOf(query.data)[0];
     body = (
       <ReleaseDetailView
         release={query.data}
         otherListings={otherListings}
         onPlayVideo={playVideo}
-        onBuyListing={triage.buy}
-        wanted={wanted}
-        onAddToWantlist={
+        onPlayAll={playVideo && firstVideo ? () => playVideo(firstVideo.id) : undefined}
+        onBuyCheapest={cheapest ? () => buy(cheapest.id) : undefined}
+        onBuyListing={buy}
+        wanted={wantlist.wanted === true}
+        onToggleWantlist={
           username
             ? () => {
-                setWanted(true); // optimistic (NFR-8.3)
-                addToWantlist(client, username, releaseId).catch(() => {
-                  setWanted(false);
-                  toast.show("Couldn't add to wantlist");
+                const adding = wantlist.wanted !== true;
+                void wantlist.toggle().then((ok) => {
+                  if (!ok) toast.show(adding ? "Couldn't add to wantlist" : "Couldn't remove from wantlist");
                 });
               }
             : undefined
         }
       />
     );
-  } else if (query.isError) {
-    body = <FullScreenError title="Couldn't load this release" actionLabel="Retry" busy={query.isFetching} onAction={() => void query.refetch()} />;
+  } else if (query.isError || otherListings.length > 0) {
+    // Show what is already known; the sections that need Discogs say so inline (FR-8.8).
+    body = (
+      <ReleaseDetailView
+        release={otherListings[0] ? knownRelease(otherListings[0]) : emptyRelease(releaseId)}
+        otherListings={otherListings}
+        onBuyCheapest={cheapest ? () => buy(cheapest.id) : undefined}
+        onBuyListing={buy}
+        status={query.isError ? 'error' : 'loading'}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   } else {
     body = showSkeleton ? <ReleaseDetailSkeleton /> : null;
   }
@@ -110,6 +132,7 @@ export default function ReleaseScreen() {
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
       <Pressable
+        testID="release-back"
         accessibilityRole="button"
         accessibilityLabel="Back"
         onPress={back}

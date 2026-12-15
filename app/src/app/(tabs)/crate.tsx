@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -10,13 +10,20 @@ import { useCrateStatus } from '../../crate/useCrateStatus';
 import type { CrateItem } from '../../db';
 import { useFx } from '../../fx';
 import type { Listing } from '../../model/types';
+import { CompactTitleBar, useCollapsingTitle } from '../../ui/CollapsingTitle';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { listingsToQueue, usePlayerActions, useTriage } from '../../player';
-import { useCrate } from '../../sellers/hooks';
+import { listingsToQueue, useMiniPlayerInset, usePlayerActions } from '../../player';
+import { heardReleaseIdsFor } from '../../listings/format';
+import { useCrate, useHeard } from '../../sellers/hooks';
 import { useData } from '../../sellers/SellersContext';
 import { Segmented } from '../../settings/SettingsParts';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { EmptyState } from '../../ui/EmptyState';
+import { RowSkeletons } from '../../ui/RowSkeleton';
+import { useDelayedFlag } from '../../ui/useDelayedFlag';
+import { useBuy } from '../../browser/useBuy';
+import { usePrefetchRelease } from '../../ui/usePrefetchRelease';
+import { InlineError } from '../../ui/InlineError';
 import { useToast } from '../../ui/ToastProvider';
 
 type Row =
@@ -29,14 +36,32 @@ export default function Crate() {
   useRenderTiming('Crate');
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const miniInset = useMiniPlayerInset();
+  const { y, onScroll } = useCollapsingTitle();
   const { store } = useData();
   const { items, remove, add } = useCrate();
   const { currency, rates } = useFx();
   const actions = usePlayerActions();
-  const triage = useTriage();
+  const buy = useBuy();
+  const prefetch = usePrefetchRelease();
   const toast = useToast();
   const [view, setView] = useState<(typeof VIEWS)[number]>('By seller');
-  const status = useCrateStatus(items, true);
+  const { found: status, failed: failedChecks, retry: retryChecks } = useCrateStatus(items, true);
+  // useCrate starts empty; wait for the first read so an empty Crate isn't flashed (FR-8.6).
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void store.listCrate().then(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [store]);
+  const showSkeleton = useDelayedFlag(150, !loaded && items.length === 0);
+  const heard = useHeard();
+  const heardReleases = useMemo(
+    () => heardReleaseIdsFor(items.map((i) => i.listing), heard.listingIds),
+    [items, heard.listingIds],
+  );
 
   const unavailable = useMemo(() => items.filter((i) => isUnavailable(i, status)), [items, status]);
 
@@ -91,6 +116,9 @@ export default function Crate() {
         )}
       </View>
       {items.length > 0 && <Segmented options={VIEWS} value={view} onChange={setView} />}
+      {failedChecks > 0 && (
+        <InlineError message={failedChecks === 1 ? "Couldn't check 1 record" : `Couldn't check ${failedChecks} records`} onRetry={retryChecks} />
+      )}
       {unavailable.length > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: layout.minTouch }}>
           <Text style={[type.secondary, { color: colors.warning, flex: 1 }]}>{unavailable.length} no longer for sale</Text>
@@ -103,14 +131,21 @@ export default function Crate() {
   );
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <FlatList
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       style={{ flex: 1, backgroundColor: colors.bg }}
-      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + layout.miniPlayerHeight + 40 }}
+      contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: layout.tabBarHeight + miniInset + spacing.xxl }}
       data={rows}
       keyExtractor={(r) => r.key}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        <EmptyState message="Your Crate is empty" actionLabel="Back to sellers" onAction={() => router.navigate('/')} />
+        !loaded ? (
+          showSkeleton ? <RowSkeletons /> : <View />
+        ) : (
+          <EmptyState message="Your Crate is empty" actionLabel="Back to sellers" onAction={() => router.navigate('/')} />
+        )
       }
       renderItem={({ item: r }) =>
         r.kind === 'header' ? (
@@ -125,15 +160,19 @@ export default function Crate() {
             item={r.item}
             showSeller={r.showSeller}
             unavailable={isUnavailable(r.item, status)}
+            heard={heardReleases.has(r.item.listing.releaseId)}
             status={(status.get(r.item.listingId) ?? r.item.listing.status) === 'removed' ? 'Removed' : 'Sold'}
             currency={currency}
             rates={rates}
+            onPressIn={() => prefetch(r.item.listing.releaseId)}
             onOpen={() => router.push({ pathname: '/release/[id]', params: { id: String(r.item.listing.releaseId) } })}
-            onBuy={() => triage.buy(r.item.listingId)}
+            onBuy={() => buy(r.item.listingId)}
             onRemove={() => removeItem(r.item)}
           />
         )
       }
     />
+    <CompactTitleBar title="Crate" y={y} />
+    </View>
   );
 }

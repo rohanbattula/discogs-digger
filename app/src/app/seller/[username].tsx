@@ -1,6 +1,6 @@
 import { FlashList } from '@shopify/flash-list';
+import { Image } from 'expo-image';
 import { useQueryClient } from '@tanstack/react-query';
-import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, Text, useWindowDimensions, View } from 'react-native';
@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import {
+  DEFAULT_FILTERS,
   FilterChips,
   SearchField,
   SortMenu,
@@ -18,19 +19,43 @@ import {
   type FilterContext,
 } from '../../filters';
 import { useFx } from '../../fx';
+import { useSettings } from '../../settings/SettingsProvider';
 import { FilterSheet, ToolbarButton } from '../../listings/FilterSheet';
 import { heardReleaseIdsFor } from '../../listings/format';
-import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
+import { GRID_GAP, GridSkeleton, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
 import type { Listing } from '../../model/types';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { listingsToQueue, usePlayerActions, usePlayerState } from '../../player';
-import { useCrate, useDigs, useHeard, usePassed, useSeller, useSellerListings, useSync, useVisit } from '../../sellers/hooks';
+import { listingsToQueue, useCurrentListingId, useMiniPlayerInset, usePlayerActions, usePlayerState } from '../../player';
+import {
+  useCrate,
+  useDigs,
+  useEnsureReleases,
+  useHeard,
+  usePassed,
+  useSeller,
+  useSellerListings,
+  useSync,
+  useVisit,
+} from '../../sellers/hooks';
+import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
-import { EmptyState, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
+import { CompactTitle, useCollapsingTitle } from '../../ui/CollapsingTitle';
+import { EmptyState, FullScreenError, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
+
+/** Play and Shuffle make sure about this many results have their videos before queuing. */
+const PLAY_FIRST = 20;
+const VIEWABILITY = { itemVisiblePercentThreshold: 30, minimumViewTime: 150 } as const;
+
+/** Skim on or off for what plays next (Main.dc.html). Its own component so play state changes re-render only this. */
+function SkimToggle() {
+  const { skim } = usePlayerState();
+  const { setSkim } = usePlayerActions();
+  return <ToolbarButton label="Skim" testID="seller-skim" selected={skim} onPress={() => setSkim(!skim)} />;
+}
 
 export default function SellerScreen() {
   useRenderTiming('Seller');
@@ -47,16 +72,32 @@ export default function SellerScreen() {
   const { listings, loaded } = useSellerListings(username);
   const sync = useSync(username);
   const visit = useVisit(username);
+  // Until the previous visit time is read, nothing counts as new: no badges, no New filtering.
+  const lastVisit = visit.ready ? visit.lastVisit : null;
   const passed = usePassed();
   const heard = useHeard();
   const crate = useCrate();
   const digs = useDigs(username);
   const fx = useFx();
   const player = usePlayerActions();
-  const playerState = usePlayerState();
+  const playingId = useCurrentListingId();
+  const miniInset = useMiniPlayerInset();
+  const { y, onScroll } = useCollapsingTitle();
+  const ensure = useEnsureReleases();
+  const { store } = useData();
 
   const [mode, setMode] = useState<Mode>('list');
   const [sheet, setSheet] = useState(false);
+
+  // `seller` is null both before the read finishes and for an unknown name; only the second is an error.
+  const [exists, setExists] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void store.getSeller(username).then((s) => alive && setExists(s !== null));
+    return () => {
+      alive = false;
+    };
+  }, [store, username]);
 
   const found = seller !== null;
   const { refreshIfStale } = sync;
@@ -72,14 +113,19 @@ export default function SellerScreen() {
   const ctx = useMemo<FilterContext>(
     () => ({
       passedReleaseIds: passed.ids,
-      lastVisitAt: visit.lastVisit,
+      lastVisitAt: lastVisit,
       rates: fx.rates,
       currency: fx.currency,
       heardReleaseIds,
     }),
-    [passed.ids, visit.lastVisit, fx.rates, fx.currency, heardReleaseIds],
+    [passed.ids, lastVisit, fx.rates, fx.currency, heardReleaseIds],
   );
-  const { filters, dispatch, results, facets } = useFilteredListings(listings, ctx);
+  // Settings' "Show passed" is where the filter starts; the sheet can still change it here.
+  const { settings } = useSettings();
+  const { filters, dispatch, results, facets } = useFilteredListings(listings, ctx, {
+    ...DEFAULT_FILTERS,
+    showPassed: settings.showPassed,
+  });
 
   // Opening a saved Dig applies its filters once.
   const appliedDig = useRef<string | null>(null);
@@ -107,10 +153,11 @@ export default function SellerScreen() {
   }, [capped, limited, username, banner]);
 
   // Latest state for the stable row callbacks.
-  const latest = useRef({ crate, passed, toast, listings });
+  const latest = useRef({ crate, passed, toast, listings, results: [] as Listing[] });
   useEffect(() => {
-    latest.current = { crate, passed, toast, listings };
+    latest.current = { crate, passed, toast, listings, results };
   });
+  const prefetched = useRef(new Set<string>());
 
   const onPress = useCallback(
     (l: Listing) => router.push({ pathname: '/release/[id]', params: { id: String(l.releaseId) } }),
@@ -118,13 +165,12 @@ export default function SellerScreen() {
   );
   const onPressIn = useCallback(
     (l: Listing) => {
-      void queryClient.prefetchQuery(releaseQuery(client, l.releaseId));
+      void queryClient.prefetchQuery(releaseQuery(client, l.releaseId, store));
     },
-    [queryClient, client],
+    [queryClient, client, store],
   );
   const onLike = useCallback((l: Listing) => {
     const { crate: c } = latest.current;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     if (c.has(l.id)) void c.remove(l.id);
     else void c.add(l);
   }, []);
@@ -134,8 +180,36 @@ export default function SellerScreen() {
     t.show('Passed', { action: { label: 'Undo', onPress: () => void p.unpass(l.releaseId) } });
   }, []);
 
-  const playResults = (shuffle: boolean) => {
-    const items = listingsToQueue(results);
+  // Rows on screen ask for their release details when the catalog couldn't fill them (NFR-12).
+  const onViewableItemsChanged = useCallback(
+    ({ viewableItems }: { viewableItems: { item?: Listing; index?: number | null }[] }) => {
+      const ids = viewableItems.flatMap((v) => (v.item && !v.item.release ? [v.item.id] : []));
+      if (ids.length > 0) void ensure(ids, 'visible').catch(() => {});
+      // Thumbnails for the next screenful, so scrolling finds them loaded (NFR-8.2).
+      const last = Math.max(-1, ...viewableItems.map((v) => v.index ?? -1));
+      if (last >= 0) {
+        const urls = latest.current.results
+          .slice(last + 1, last + 1 + viewableItems.length)
+          .flatMap((l) => (l.thumb && !prefetched.current.has(l.thumb) ? [l.thumb] : []));
+        urls.forEach((u) => prefetched.current.add(u));
+        if (urls.length > 0) void Image.prefetch(urls);
+      }
+    },
+    [ensure],
+  );
+
+  const playResults = async (shuffle: boolean) => {
+    let items = listingsToQueue(results);
+    if (items.length < PLAY_FIRST) {
+      // Few playable records so far: fill in the first results, then queue what resolved.
+      const head = results.slice(0, PLAY_FIRST);
+      const missing = head.filter((l) => !l.release).map((l) => l.id);
+      if (missing.length > 0) {
+        await ensure(missing, 'play').catch(() => {});
+        const fresh = await store.getListings(head.map((l) => l.id));
+        items = listingsToQueue(results.map((l) => fresh.get(l.id) ?? l));
+      }
+    }
     if (items.length === 0) {
       toast.show('Nothing to play in these results');
       return;
@@ -158,13 +232,21 @@ export default function SellerScreen() {
   const showSkeleton = useDelayedFlag(150, listings.length === 0 && (!loaded || syncing));
   const noElectronic = loaded && !syncing && listings.length === 0 && seller?.lastSyncedAt != null;
   const noMatch = listings.length > 0 && results.length === 0;
+  // A first sync that failed and left nothing to show (FR-8.9).
+  const firstSyncFailed = loaded && !syncing && sync.progress.state === 'error' && listings.length === 0 && seller?.lastSyncedAt == null;
 
-  const playingId = playerState.current?.listingId ?? null;
   const columns = mode === 'grid' ? 2 : 1;
   const cellWidth = Math.floor((width - spacing.xl * 2 - GRID_GAP) / 2);
 
   const header = seller ? (
     <View style={{ gap: spacing.md, paddingBottom: spacing.sm }}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={[type.largeTitle, { color: colors.text, paddingHorizontal: spacing.xl }]}
+      >
+        {seller.username}
+      </Text>
       <View style={{ paddingHorizontal: spacing.xl }}>
         <SellerSyncHeader
           seller={seller}
@@ -186,6 +268,7 @@ export default function SellerScreen() {
         </Text>
         <SortMenu sortKey={filters.sortKey} sortDir={filters.sortDir} onChange={(key, dir) => dispatch({ type: 'setSort', key, dir })} />
         <Pressable
+          testID="seller-view-toggle"
           accessibilityRole="button"
           accessibilityLabel={mode === 'list' ? 'Show as grid' : 'Show as list'}
           onPress={() => setMode(mode === 'list' ? 'grid' : 'list')}
@@ -195,8 +278,9 @@ export default function SellerScreen() {
         </Pressable>
       </View>
       <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', gap: spacing.sm }}>
-        <ToolbarButton label="Play" primary onPress={() => playResults(false)} />
-        <ToolbarButton label="Shuffle" onPress={() => playResults(true)} />
+        <ToolbarButton label="Play" testID="seller-play" primary onPress={() => void playResults(false)} />
+        <ToolbarButton label="Shuffle" testID="seller-shuffle" onPress={() => void playResults(true)} />
+        <SkimToggle />
       </View>
     </View>
   ) : null;
@@ -206,11 +290,15 @@ export default function SellerScreen() {
   ) : noMatch ? (
     <EmptyState message="No records match these filters" actionLabel="Clear filters" onAction={() => dispatch({ type: 'reset' })} />
   ) : showSkeleton ? (
-    <View>
-      {Array.from({ length: 8 }, (_, i) => (
-        <ListingRowSkeleton key={i} />
-      ))}
-    </View>
+    mode === 'grid' ? (
+      <GridSkeleton cellWidth={cellWidth} />
+    ) : (
+      <View>
+        {Array.from({ length: 8 }, (_, i) => (
+          <ListingRowSkeleton key={i} />
+        ))}
+      </View>
+    )
   ) : null;
 
   const renderItem = ({ item }: { item: Listing }) => {
@@ -221,7 +309,7 @@ export default function SellerScreen() {
         cellWidth={cellWidth}
         currency={fx.currency}
         rates={fx.rates}
-        lastVisitAt={visit.lastVisit}
+        lastVisitAt={lastVisit}
         heard={heardReleaseIds.has(item.releaseId)}
         liked={crate.ids.has(item.id)}
         playing={playingId === item.id}
@@ -236,33 +324,41 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.md }}>
-        <Button variant="plain" label="Home" onPress={() => router.back()} />
+      <View style={{ paddingHorizontal: spacing.md, justifyContent: 'center' }}>
+        <View testID="seller-back" style={{ alignSelf: 'flex-start' }}>
+          <Button variant="plain" label="Home" onPress={() => router.back()} />
+        </View>
+        <View pointerEvents="none" style={{ position: 'absolute', left: 96, right: 96 }}>
+          <CompactTitle title={seller?.username ?? username} y={y} />
+        </View>
       </View>
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        style={[type.largeTitle, { color: colors.text, paddingHorizontal: spacing.xl, paddingBottom: spacing.md }]}
-      >
-        {seller?.username ?? username}
-      </Text>
-      {seller ? (
+      {firstSyncFailed ? (
+        <FullScreenError
+          title="Couldn't load this seller's records"
+          actionLabel="Retry"
+          onAction={() => sync.start('auto')}
+        />
+      ) : seller ? (
         <FlashList
           key={mode}
           data={results}
           numColumns={columns}
           keyExtractor={(l) => String(l.id)}
           renderItem={renderItem}
-          extraData={{ mode, playingId, ids: crate.ids, heardReleaseIds, rates: fx.rates, currency: fx.currency, last: visit.lastVisit }}
+          extraData={{ mode, playingId, ids: crate.ids, heardReleaseIds, rates: fx.rates, currency: fx.currency, last: lastVisit }}
           getItemType={() => mode}
           ListHeaderComponent={header}
           ListEmptyComponent={empty}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: layout.miniPlayerHeight + 40 }}
+          contentContainerStyle={{ paddingBottom: miniInset + insets.bottom + spacing.xxl }}
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={VIEWABILITY}
         />
-      ) : (
-        <EmptyState message="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
-      )}
+      ) : exists === false ? (
+        <FullScreenError title="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
+      ) : null}
       <FilterSheet
         visible={sheet}
         filters={filters}

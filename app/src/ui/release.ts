@@ -32,6 +32,34 @@ export interface ReleaseDetail {
   discogsUrl: string;
 }
 
+/**
+ * What the app already knows about a release from one of its listings, so
+ * the detail screen has a header before (or without) the full lookup.
+ * No tracklist: that needs Discogs.
+ */
+export function knownRelease(l: Listing): ReleaseDetail {
+  const label = l.release?.labels[0];
+  return {
+    id: l.releaseId,
+    title: l.title,
+    artist: l.artist,
+    label: label?.name ?? '',
+    catno: label?.catno ?? l.catno ?? '',
+    year: l.release?.year || undefined,
+    country: l.release?.country || undefined,
+    formats: l.release?.formatDescriptions.length ? l.release.formatDescriptions : l.format.split(',').map((f) => f.trim()).filter(Boolean),
+    images: l.thumb ? [l.thumb] : [],
+    tracklist: [],
+    otherVideos: [],
+    discogsUrl: `https://www.discogs.com/release/${l.releaseId}`,
+  };
+}
+
+/** An empty release, for a screen that has to show its sections with nothing known yet. */
+export function emptyRelease(id: number): ReleaseDetail {
+  return { id, title: '', artist: '', label: '', catno: '', formats: [], images: [], tracklist: [], otherVideos: [], discogsUrl: `https://www.discogs.com/release/${id}` };
+}
+
 /** "VG+ / VG", "NM", or "" when neither grade is known. */
 export function conditionText(l: Pick<Listing, 'mediaCondition' | 'sleeveCondition'>): string {
   return [l.mediaCondition, l.sleeveCondition].filter(Boolean).join(' / ');
@@ -112,15 +140,44 @@ export function parseRelease(raw: RawRelease, id: number): ReleaseDetail {
   };
 }
 
+export const RELEASE_KV_PREFIX = 'release.v1:';
+
+/** The slice of the store the release query keeps its copy in. */
+export interface ReleaseKv {
+  getKv(key: string): Promise<string | null>;
+  setKv(key: string, value: string): Promise<void>;
+}
+
+/** A stored release, or null when it is missing or not the shape this version writes. */
+export function parseStoredRelease(raw: string | null, id: number): ReleaseDetail | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<ReleaseDetail>;
+    return v && v.id === id && Array.isArray(v.tracklist) && Array.isArray(v.images) && Array.isArray(v.otherVideos) ? (v as ReleaseDetail) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The one TanStack Query definition of a release (FR-7.1: fetched once, then
  * cached in memory). The route and any prefetch on press (NFR-8.2) share it,
  * so the key is always ['release', releaseId] with a number.
+ *
+ * With a `kv`, the parsed release is also kept on disk (NFR-13): a release
+ * seen before opens without the network, including after a restart.
  */
-export function releaseQuery(client: DiscogsClient, releaseId: number) {
+export function releaseQuery(client: DiscogsClient, releaseId: number, kv?: ReleaseKv) {
+  const key = `${RELEASE_KV_PREFIX}${releaseId}`;
   return {
     queryKey: ['release', releaseId] as const,
     staleTime: Infinity,
-    queryFn: async () => parseRelease(await client.getJson<RawRelease>(`/releases/${releaseId}`), releaseId),
+    queryFn: async ({ signal }: { signal?: AbortSignal } = {}): Promise<ReleaseDetail> => {
+      const stored = kv ? parseStoredRelease(await kv.getKv(key).catch(() => null), releaseId) : null;
+      if (stored) return stored;
+      const parsed = parseRelease(await client.getJson<RawRelease>(`/releases/${releaseId}`, { signal }), releaseId);
+      if (kv) void kv.setKv(key, JSON.stringify(parsed)).catch(() => {});
+      return parsed;
+    },
   };
 }

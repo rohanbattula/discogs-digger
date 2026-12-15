@@ -12,7 +12,7 @@ import {
   type FilterAction,
   type Filters,
 } from '../state';
-import { Pill, Segmented, SectionTitle, ToggleRow, Wrap } from './parts';
+import { FacetPills, Pill, Segmented, SectionTitle, ToggleRow, Wrap } from './parts';
 
 interface Props {
   filters: Filters;
@@ -38,22 +38,35 @@ const MEDIA_OPTIONS: { label: string; value: Grade | null }[] = [
 const MAX_STYLES = 24;
 const MAX_COUNTRIES = 12;
 const MAX_LABEL_SUGGESTIONS = 6;
+const MIN_YEAR = 1900;
+const MAX_YEAR = 2100;
+
+function parseYear(s: string): number | null {
+  const n = parseInt(s, 10);
+  return Number.isFinite(n) && n >= MIN_YEAR && n <= MAX_YEAR ? n : null;
+}
 
 function parseAmount(s: string): number | null {
   const n = parseFloat(s.replace(',', '.'));
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
-function PriceInput({
+function AmountInput({
   label,
   placeholder,
   value,
   onCommit,
+  parse = parseAmount,
+  integer,
+  testID,
 }: {
   label: string;
   placeholder: string;
   value: number | null;
   onCommit: (v: number | null) => void;
+  parse?: (s: string) => number | null;
+  integer?: boolean;
+  testID?: string;
 }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   return (
@@ -71,14 +84,15 @@ function PriceInput({
     >
       <Text style={[type.secondary, { color: colors.tertiary }]}>{label}</Text>
       <TextInput
+        testID={testID}
         accessibilityLabel={label}
-        keyboardType="decimal-pad"
+        keyboardType={integer ? 'number-pad' : 'decimal-pad'}
         value={text}
         placeholder={placeholder}
         placeholderTextColor={colors.tertiary}
         onChangeText={setText}
-        onEndEditing={() => onCommit(parseAmount(text))}
-        onSubmitEditing={() => onCommit(parseAmount(text))}
+        onEndEditing={() => onCommit(parse(text))}
+        onSubmitEditing={() => onCommit(parse(text))}
         style={[type.body, { flex: 1, minHeight: layout.minTouch, padding: 0, color: colors.text }]}
       />
     </View>
@@ -90,10 +104,11 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
   const [labelText, setLabelText] = useState('');
   const sym = currencySymbol(currency).trim();
   const decades = decadesIn(facets.yearSpan);
-  const suggestions = facets.labels
+  const [moreLabels, setMoreLabels] = useState(false);
+  const labelMatches = facets.labels
     .filter((l) => !f.labels.includes(l.value))
-    .filter((l) => !labelText.trim() || l.value.toLowerCase().includes(labelText.trim().toLowerCase()))
-    .slice(0, MAX_LABEL_SUGGESTIONS);
+    .filter((l) => !labelText.trim() || l.value.toLowerCase().includes(labelText.trim().toLowerCase()));
+  const suggestions = moreLabels ? labelMatches : labelMatches.slice(0, MAX_LABEL_SUGGESTIONS);
 
   const addLabel = (name: string) => {
     const v = name.trim();
@@ -116,6 +131,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
         }}
       >
         <Pressable
+          testID="filter-reset"
           accessibilityRole="button"
           onPress={() => dispatch({ type: 'reset' })}
           style={{ minWidth: 80, minHeight: layout.minTouch, justifyContent: 'center', paddingHorizontal: spacing.lg }}
@@ -126,6 +142,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
           Filters
         </Text>
         <Pressable
+          testID="filter-done"
           accessibilityRole="button"
           onPress={onDone}
           style={{ minWidth: 80, minHeight: layout.minTouch, justifyContent: 'center', alignItems: 'flex-end', paddingHorizontal: spacing.lg }}
@@ -141,17 +158,13 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
         {facets.styles.length > 0 && (
           <>
             <SectionTitle first>Style</SectionTitle>
-            <Wrap>
-              {facets.styles.slice(0, MAX_STYLES).map((s) => (
-                <Pill
-                  key={s.value}
-                  label={s.value}
-                  count={s.count}
-                  selected={f.styles.includes(s.value)}
-                  onPress={() => dispatch({ type: 'toggleStyle', value: s.value })}
-                />
-              ))}
-            </Wrap>
+            <FacetPills
+              name="style"
+              values={facets.styles}
+              selected={f.styles}
+              limit={MAX_STYLES}
+              onToggle={(value) => dispatch({ type: 'toggleStyle', value })}
+            />
           </>
         )}
 
@@ -180,14 +193,16 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
 
         <SectionTitle>Price</SectionTitle>
         <View style={{ flexDirection: 'row', gap: 10 }}>
-          <PriceInput
+          <AmountInput
+            testID="filter-price-min"
             key={`min-${f.priceMin}`}
             label={`Min ${sym}`}
             placeholder="0"
             value={f.priceMin}
             onCommit={(v) => dispatch({ type: 'setPrice', min: v, max: f.priceMax })}
           />
-          <PriceInput
+          <AmountInput
+            testID="filter-price-max"
             key={`max-${f.priceMax}`}
             label={`Max ${sym}`}
             placeholder="Any"
@@ -203,7 +218,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
           </Text>
         )}
 
-        {decades.length > 0 && (
+        {(decades.length > 0 || facets.yearSpan) && (
           <>
             <SectionTitle>Year</SectionTitle>
             <Wrap>
@@ -219,6 +234,28 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
                 />
               ))}
             </Wrap>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: decades.length > 0 ? 10 : 0 }}>
+              <AmountInput
+                testID="filter-year-min"
+                key={`ymin-${f.yearMin}`}
+                label="From"
+                placeholder={facets.yearSpan ? String(facets.yearSpan.min) : 'Any'}
+                value={f.yearMin}
+                integer
+                parse={parseYear}
+                onCommit={(v) => dispatch({ type: 'setYears', min: v, max: f.yearMax })}
+              />
+              <AmountInput
+                testID="filter-year-max"
+                key={`ymax-${f.yearMax}`}
+                label="To"
+                placeholder={facets.yearSpan ? String(facets.yearSpan.max) : 'Any'}
+                value={f.yearMax}
+                integer
+                parse={parseYear}
+                onCommit={(v) => dispatch({ type: 'setYears', min: f.yearMin, max: v })}
+              />
+            </View>
           </>
         )}
 
@@ -262,25 +299,33 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
         {suggestions.length > 0 && (
           <Wrap style={{ marginTop: 10 }}>
             {suggestions.map((l) => (
-              <Pill key={l.value} label={l.value} count={l.count} selected={false} onPress={() => addLabel(l.value)} />
+              <Pill key={l.value} testID={`filter-label-${l.value}`} label={l.value} count={l.count} selected={false} onPress={() => addLabel(l.value)} />
             ))}
           </Wrap>
+        )}
+        {labelMatches.length > MAX_LABEL_SUGGESTIONS && (
+          <Pressable
+            testID="filter-label-show-all"
+            accessibilityRole="button"
+            onPress={() => setMoreLabels(!moreLabels)}
+            style={{ minHeight: layout.minTouch, justifyContent: 'center' }}
+          >
+            <Text style={[type.secondary, { color: colors.accent, fontWeight: '600' }]}>
+              {moreLabels ? 'Show fewer' : `Show all ${labelMatches.length}`}
+            </Text>
+          </Pressable>
         )}
 
         {facets.countries.length > 0 && (
           <>
             <SectionTitle>Country</SectionTitle>
-            <Wrap>
-              {facets.countries.slice(0, MAX_COUNTRIES).map((c) => (
-                <Pill
-                  key={c.value}
-                  label={c.value}
-                  count={c.count}
-                  selected={f.countries.includes(c.value)}
-                  onPress={() => dispatch({ type: 'toggleCountry', value: c.value })}
-                />
-              ))}
-            </Wrap>
+            <FacetPills
+              name="country"
+              values={facets.countries}
+              selected={f.countries}
+              limit={MAX_COUNTRIES}
+              onToggle={(value) => dispatch({ type: 'toggleCountry', value })}
+            />
           </>
         )}
 
@@ -303,6 +348,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
       >
         {onSaveDig && (
           <Pressable
+            testID="filter-save-dig"
             accessibilityRole="button"
             onPress={onSaveDig}
             style={{
@@ -318,6 +364,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
           </Pressable>
         )}
         <Pressable
+          testID="filter-show-results"
           accessibilityRole="button"
           onPress={onDone}
           style={{

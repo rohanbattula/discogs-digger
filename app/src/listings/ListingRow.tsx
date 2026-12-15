@@ -6,13 +6,20 @@ import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture
 
 import { formatConverted, formatPrice, type FxRates } from '../fx';
 import type { Listing } from '../model/types';
-import { colors, layout, radii, spacing, type } from '../theme/tokens';
-import { SkeletonChip } from '../ui/Skeleton';
+import { colors, radii, spacing, type } from '../theme/tokens';
+import { SkeletonArtwork, SkeletonChip, SkeletonText } from '../ui/Skeleton';
 import { conditionLine, isNewSince, styleChips } from './format';
 
 /** Fixed list row height (FR-8.2). */
 export const ROW_HEIGHT = 92;
 export const GRID_GAP = spacing.md;
+/** Title, artist and price lines under a grid cell's artwork, each with a fixed line height. */
+const GRID_TEXT_HEIGHT = 6 + 20 + 17 + 17;
+
+/** Fixed height of a grid cell (FR-8.1): artwork plus the three text lines, so cells never reflow as data fills in. */
+export function gridCellHeight(cellWidth: number): number {
+  return cellWidth + GRID_TEXT_HEIGHT;
+}
 
 export interface RowCallbacks {
   onPress(listing: Listing): void;
@@ -139,6 +146,7 @@ function ListRow(p: ListingRowProps) {
       renderRightActions={() => <SwipeAction label="Pass" color={colors.raised} textColor={colors.text} align="right" />}
     >
       <Pressable
+        testID={`listing-row-${l.id}`}
         accessibilityRole="button"
         accessibilityLabel={a11yLabel}
         accessibilityActions={[
@@ -202,6 +210,7 @@ function GridCell(p: ListingRowProps) {
   const isNew = isNewSince(l.firstSeenAt, p.lastVisitAt);
   return (
     <Pressable
+      testID={`listing-cell-${l.id}`}
       accessibilityRole="button"
       accessibilityLabel={`${l.artist}, ${l.title}, ${prices.own}`}
       accessibilityActions={[
@@ -215,7 +224,7 @@ function GridCell(p: ListingRowProps) {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
         p.onLike(l);
       }}
-      style={{ width: size, marginBottom: GRID_GAP, opacity: p.heard ? 0.5 : 1 }}
+      style={{ width: size, height: gridCellHeight(size), marginBottom: GRID_GAP, opacity: p.heard ? 0.5 : 1 }}
     >
       <Image
         source={l.thumb ? { uri: l.thumb } : undefined}
@@ -232,13 +241,13 @@ function GridCell(p: ListingRowProps) {
           <Badge label="Crate" tone="accent" />
         </View>
       ) : null}
-      <Text numberOfLines={1} style={[type.secondary, { marginTop: 6, color: p.playing ? colors.accent : colors.text, fontWeight: '600' }]}>
+      <Text numberOfLines={1} style={[type.secondary, { marginTop: 6, lineHeight: 20, color: p.playing ? colors.accent : colors.text, fontWeight: '600' }]}>
         {l.title}
       </Text>
-      <Text numberOfLines={1} style={[type.caption, { color: colors.secondary }]}>
+      <Text numberOfLines={1} style={[type.caption, { lineHeight: 17, color: colors.secondary }]}>
         {l.artist}
       </Text>
-      <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary, minHeight: layout.minTouch / 2 }]}>
+      <Text numberOfLines={1} style={[type.caption, { lineHeight: 17, color: colors.tertiary }]}>
         {prices.converted ?? prices.own} · {conditionLine(l)}
       </Text>
     </Pressable>
@@ -276,6 +285,34 @@ export function ListingRowSkeleton() {
         <SkeletonChip width={160} height={14} />
         <SkeletonChip width={110} height={14} />
       </View>
+    </View>
+  );
+}
+
+/** A grid cell's placeholder, the same size as the real cell (FR-8.1, FR-8.2). */
+export function GridCellSkeleton({ cellWidth }: { cellWidth: number }) {
+  return (
+    <View style={{ width: cellWidth, height: gridCellHeight(cellWidth), marginBottom: GRID_GAP }}>
+      <SkeletonArtwork size={cellWidth} />
+      <View style={{ marginTop: 6, gap: 3 }}>
+        <SkeletonText width={cellWidth * 0.8} lineHeight={16} />
+        <SkeletonText width={cellWidth * 0.55} lineHeight={13} />
+        <SkeletonText width={cellWidth * 0.4} lineHeight={13} />
+      </View>
+    </View>
+  );
+}
+
+/** Two columns of grid placeholders. */
+export function GridSkeleton({ cellWidth, rows = 3 }: { cellWidth: number; rows?: number }) {
+  return (
+    <View>
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: spacing.xl }}>
+          <GridCellSkeleton cellWidth={cellWidth} />
+          <GridCellSkeleton cellWidth={cellWidth} />
+        </View>
+      ))}
     </View>
   );
 }

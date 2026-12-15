@@ -87,11 +87,28 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
 }
 
 /** Small pill button used in the toolbar. */
-export function ToolbarButton({ label, onPress, primary, accessibilityLabel }: { label: string; onPress: () => void; primary?: boolean; accessibilityLabel?: string }) {
+export function ToolbarButton({
+  label,
+  onPress,
+  primary,
+  selected,
+  accessibilityLabel,
+  testID,
+}: {
+  label: string;
+  onPress: () => void;
+  primary?: boolean;
+  /** Toggle state; omit for a plain button. */
+  selected?: boolean;
+  accessibilityLabel?: string;
+  testID?: string;
+}) {
   return (
     <Pressable
       accessibilityRole="button"
+      testID={testID}
       accessibilityLabel={accessibilityLabel ?? label}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       onPress={onPress}
       style={{
         minHeight: layout.minTouch,
@@ -99,9 +116,11 @@ export function ToolbarButton({ label, onPress, primary, accessibilityLabel }: {
         borderRadius: radii.button,
         justifyContent: 'center',
         backgroundColor: primary ? colors.accent : colors.raised,
+        borderWidth: selected ? 1.5 : 0,
+        borderColor: colors.accent,
       }}
     >
-      <Text style={[type.rowTitle, { color: primary ? colors.onAccent : colors.text }]}>{label}</Text>
+      <Text style={[type.rowTitle, { color: primary ? colors.onAccent : selected ? colors.accent : colors.text }]}>{label}</Text>
     </Pressable>
   );
 }
