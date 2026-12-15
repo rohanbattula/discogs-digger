@@ -46,7 +46,7 @@ export default function Crate() {
   const prefetch = usePrefetchRelease();
   const toast = useToast();
   const [view, setView] = useState<(typeof VIEWS)[number]>('By seller');
-  const { found: status, failed: failedChecks, retry: retryChecks } = useCrateStatus(items, true);
+  const { found: status, failed: failedChecks, checking, retry: retryChecks } = useCrateStatus(items, true);
   // useCrate starts empty; wait for the first read so an empty Crate isn't flashed (FR-8.6).
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -116,6 +116,9 @@ export default function Crate() {
         )}
       </View>
       {items.length > 0 && <Segmented options={VIEWS} value={view} onChange={setView} />}
+      {items.length > 0 && failedChecks === 0 && (
+        <Text style={[type.caption, { color: colors.tertiary }]}>{checking ? 'Checking availability…' : 'Checked just now'}</Text>
+      )}
       {failedChecks > 0 && (
         <InlineError message={failedChecks === 1 ? "Couldn't check 1 record" : `Couldn't check ${failedChecks} records`} onRetry={retryChecks} />
       )}
