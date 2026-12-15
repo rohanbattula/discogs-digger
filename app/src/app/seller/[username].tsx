@@ -21,7 +21,7 @@ import { useFx } from '../../fx';
 import { useSettings } from '../../settings/SettingsProvider';
 import { FilterSheet, ToolbarButton } from '../../listings/FilterSheet';
 import { heardReleaseIdsFor } from '../../listings/format';
-import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
+import { GRID_GAP, GridSkeleton, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
 import type { Listing } from '../../model/types';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { listingsToQueue, useCurrentListingId, useMiniPlayerInset, usePlayerActions, usePlayerState } from '../../player';
@@ -39,7 +39,7 @@ import {
 import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { colors, layout, spacing, type } from '../../theme/tokens';
-import { EmptyState, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
+import { EmptyState, FullScreenError, UpdatingNote, useBanner, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
@@ -83,6 +83,16 @@ export default function SellerScreen() {
 
   const [mode, setMode] = useState<Mode>('list');
   const [sheet, setSheet] = useState(false);
+
+  // `seller` is null both before the read finishes and for an unknown name; only the second is an error.
+  const [exists, setExists] = useState<boolean | null>(null);
+  useEffect(() => {
+    let alive = true;
+    void store.getSeller(username).then((s) => alive && setExists(s !== null));
+    return () => {
+      alive = false;
+    };
+  }, [store, username]);
 
   const found = seller !== null;
   const { refreshIfStale } = sync;
@@ -207,6 +217,8 @@ export default function SellerScreen() {
   const showSkeleton = useDelayedFlag(150, listings.length === 0 && (!loaded || syncing));
   const noElectronic = loaded && !syncing && listings.length === 0 && seller?.lastSyncedAt != null;
   const noMatch = listings.length > 0 && results.length === 0;
+  // A first sync that failed and left nothing to show (FR-8.9).
+  const firstSyncFailed = loaded && !syncing && sync.progress.state === 'error' && listings.length === 0 && seller?.lastSyncedAt == null;
 
   const columns = mode === 'grid' ? 2 : 1;
   const cellWidth = Math.floor((width - spacing.xl * 2 - GRID_GAP) / 2);
@@ -256,11 +268,15 @@ export default function SellerScreen() {
   ) : noMatch ? (
     <EmptyState message="No records match these filters" actionLabel="Clear filters" onAction={() => dispatch({ type: 'reset' })} />
   ) : showSkeleton ? (
-    <View>
-      {Array.from({ length: 8 }, (_, i) => (
-        <ListingRowSkeleton key={i} />
-      ))}
-    </View>
+    mode === 'grid' ? (
+      <GridSkeleton cellWidth={cellWidth} />
+    ) : (
+      <View>
+        {Array.from({ length: 8 }, (_, i) => (
+          <ListingRowSkeleton key={i} />
+        ))}
+      </View>
+    )
   ) : null;
 
   const renderItem = ({ item }: { item: Listing }) => {
@@ -296,7 +312,13 @@ export default function SellerScreen() {
       >
         {seller?.username ?? username}
       </Text>
-      {seller ? (
+      {firstSyncFailed ? (
+        <FullScreenError
+          title="Couldn't load this seller's records"
+          actionLabel="Retry"
+          onAction={() => sync.start('auto')}
+        />
+      ) : seller ? (
         <FlashList
           key={mode}
           data={results}
@@ -312,9 +334,9 @@ export default function SellerScreen() {
           onViewableItemsChanged={onViewableItemsChanged}
           viewabilityConfig={VIEWABILITY}
         />
-      ) : (
-        <EmptyState message="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
-      )}
+      ) : exists === false ? (
+        <FullScreenError title="Seller not found" actionLabel="Back to Home" onAction={() => router.back()} />
+      ) : null}
       <FilterSheet
         visible={sheet}
         filters={filters}

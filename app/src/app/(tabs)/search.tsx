@@ -16,6 +16,8 @@ import { addRecent, MIN_QUERY, parseRecent, RECENT_KEY, searchIndex, type Releas
 import { useStockIndex } from '../../search/useStockIndex';
 import { colors, layout, radii, spacing, type } from '../../theme/tokens';
 import { EmptyState } from '../../ui/EmptyState';
+import { RowSkeletons } from '../../ui/RowSkeleton';
+import { useDelayedFlag } from '../../ui/useDelayedFlag';
 
 const DEBOUNCE_MS = 200;
 
@@ -88,6 +90,7 @@ export default function Search() {
   );
   const remember = () => saveRecent(addRecent(recent, text));
   const searching = text.trim().length >= MIN_QUERY;
+  const showSkeleton = useDelayedFlag(150, searching && !loaded);
 
   const renderHit = ({ item: h }: { item: ReleaseHit }) => (
     <View style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
@@ -145,7 +148,9 @@ export default function Search() {
           ))}
         </View>
       );
-  } else if (query === text && loaded) {
+  } else if (!loaded) {
+    empty = showSkeleton ? <RowSkeletons /> : <View />;
+  } else if (query === text) {
     empty = <EmptyState message={`No results for "${text.trim()}"`} />;
   }
 

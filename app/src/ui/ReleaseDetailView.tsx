@@ -6,7 +6,9 @@ import { colors, layout, radii, spacing, type } from '../theme/tokens';
 import { formatConverted } from '../fx/rates';
 import { useFx } from '../fx';
 import type { Listing } from '../model/types';
+import { InlineError } from './InlineError';
 import { conditionText, type ReleaseDetail } from './release';
+import { Skeleton } from './Skeleton';
 
 const ART = 300;
 const GAP = 12;
@@ -21,6 +23,14 @@ interface Props {
   /** FR-6.7; the button is hidden while this is absent. */
   onAddToWantlist?: () => void;
   wanted?: boolean;
+  /**
+   * 'loading' and 'error' mean `release` holds only what was already known
+   * (header, a thumbnail). The artwork and tracklist show a placeholder or
+   * an inline error with Retry for what is missing (FR-8.8).
+   */
+  status?: 'ready' | 'loading' | 'error';
+  onRetry?: () => void;
+  retrying?: boolean;
 }
 
 function Chip({ label }: { label: string }) {
@@ -31,12 +41,16 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-function Gallery({ images }: { images: string[] }) {
+function Gallery({ images, status, onRetry, retrying }: { images: string[]; status: 'ready' | 'loading' | 'error'; onRetry?: () => void; retrying?: boolean }) {
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const side = (width - ART) / 2;
   if (images.length === 0) {
-    return <View style={{ marginTop: spacing.sm, alignSelf: 'center', width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised }} />;
+    return (
+      <View style={{ marginTop: spacing.sm, alignSelf: 'center', width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
+        {status === 'error' && onRetry ? <InlineError message="Couldn't load artwork" onRetry={onRetry} busy={retrying} /> : null}
+      </View>
+    );
   }
   return (
     <View>
@@ -59,6 +73,11 @@ function Gallery({ images }: { images: string[] }) {
           />
         )}
       />
+      {status === 'error' && onRetry && (
+        <View style={{ alignItems: 'center' }}>
+          <InlineError message="Couldn't load artwork" onRetry={onRetry} busy={retrying} />
+        </View>
+      )}
       {images.length > 1 && (
         <View style={{ flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: spacing.md }}>
           {images.map((u, i) => (
@@ -83,12 +102,12 @@ function PlayButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onAddToWantlist, wanted }: Props) {
+export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onAddToWantlist, wanted, status = 'ready', onRetry, retrying }: Props) {
   const { currency, rates } = useFx();
   const meta = [r.label, r.catno, r.year, r.country].filter(Boolean).join(' · ');
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}>
-      <Gallery images={r.images} />
+      <Gallery images={r.images} status={status} onRetry={onRetry} retrying={retrying} />
 
       <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs }}>
         <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
@@ -104,6 +123,26 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
           </View>
         )}
       </View>
+
+      {status !== 'ready' && (
+        <View style={{ marginTop: spacing.xl }}>
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm }]}>
+            Tracklist
+          </Text>
+          {status === 'error' && onRetry ? (
+            <View style={{ paddingHorizontal: spacing.xl }}>
+              <InlineError message="Couldn't load tracklist" onRetry={onRetry} busy={retrying} />
+            </View>
+          ) : (
+            [150, 110, 170, 130].map((w) => (
+              <View key={w} style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.md, height: 52, paddingHorizontal: spacing.xl }}>
+                <Skeleton width={24} height={14} />
+                <Skeleton width={w} height={16} />
+              </View>
+            ))
+          )}
+        </View>
+      )}
 
       {r.tracklist.length > 0 && (
         <View style={{ marginTop: spacing.xl }}>

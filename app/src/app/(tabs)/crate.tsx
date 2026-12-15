@@ -1,5 +1,5 @@
 import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FlatList, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -18,6 +18,8 @@ import { useData } from '../../sellers/SellersContext';
 import { Segmented } from '../../settings/SettingsParts';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { EmptyState } from '../../ui/EmptyState';
+import { RowSkeletons } from '../../ui/RowSkeleton';
+import { useDelayedFlag } from '../../ui/useDelayedFlag';
 import { useToast } from '../../ui/ToastProvider';
 
 type Row =
@@ -38,6 +40,16 @@ export default function Crate() {
   const toast = useToast();
   const [view, setView] = useState<(typeof VIEWS)[number]>('By seller');
   const status = useCrateStatus(items, true);
+  // useCrate starts empty; wait for the first read so an empty Crate isn't flashed (FR-8.6).
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void store.listCrate().then(() => alive && setLoaded(true));
+    return () => {
+      alive = false;
+    };
+  }, [store]);
+  const showSkeleton = useDelayedFlag(150, !loaded && items.length === 0);
   const heard = useHeard();
   const heardReleases = useMemo(
     () => heardReleaseIdsFor(items.map((i) => i.listing), heard.listingIds),
@@ -116,7 +128,11 @@ export default function Crate() {
       keyExtractor={(r) => r.key}
       ListHeaderComponent={header}
       ListEmptyComponent={
-        <EmptyState message="Your Crate is empty" actionLabel="Back to sellers" onAction={() => router.navigate('/')} />
+        !loaded ? (
+          showSkeleton ? <RowSkeletons /> : <View />
+        ) : (
+          <EmptyState message="Your Crate is empty" actionLabel="Back to sellers" onAction={() => router.navigate('/')} />
+        )
       }
       renderItem={({ item: r }) =>
         r.kind === 'header' ? (

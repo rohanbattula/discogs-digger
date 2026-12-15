@@ -13,7 +13,7 @@ import { perf } from '../../perf/perf';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { FullScreenError } from '../../ui/FullScreenError';
-import { releaseQuery, type ReleaseDetail } from '../../ui/release';
+import { emptyRelease, knownRelease, releaseQuery, type ReleaseDetail } from '../../ui/release';
 import { ReleaseDetailSkeleton } from '../../ui/ReleaseDetailSkeleton';
 import { ReleaseDetailView } from '../../ui/ReleaseDetailView';
 import { useDelayedFlag } from '../../ui/useDelayedFlag';
@@ -101,8 +101,18 @@ export default function ReleaseScreen() {
         }
       />
     );
-  } else if (query.isError) {
-    body = <FullScreenError title="Couldn't load this release" actionLabel="Retry" busy={query.isFetching} onAction={() => void query.refetch()} />;
+  } else if (query.isError || otherListings.length > 0) {
+    // Show what is already known; the sections that need Discogs say so inline (FR-8.8).
+    body = (
+      <ReleaseDetailView
+        release={otherListings[0] ? knownRelease(otherListings[0]) : emptyRelease(releaseId)}
+        otherListings={otherListings}
+        onBuyListing={triage.buy}
+        status={query.isError ? 'error' : 'loading'}
+        onRetry={() => void query.refetch()}
+        retrying={query.isFetching}
+      />
+    );
   } else {
     body = showSkeleton ? <ReleaseDetailSkeleton /> : null;
   }
