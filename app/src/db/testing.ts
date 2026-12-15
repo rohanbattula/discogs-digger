@@ -26,6 +26,7 @@ export const listing = (id: number, over: Partial<Listing> = {}): Listing => ({
 export const seller = (username: string, over: Partial<Seller> = {}): Seller => ({
   username,
   avatarUrl: null,
+  country: null,
   rating: 99.5,
   itemCount: null,
   totalListings: null,

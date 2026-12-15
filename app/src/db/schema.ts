@@ -61,4 +61,7 @@ export const MIGRATIONS: string[] = [
     value TEXT NOT NULL
   );
   `,
+  `
+  ALTER TABLE sellers ADD COLUMN country TEXT;
+  `,
 ];

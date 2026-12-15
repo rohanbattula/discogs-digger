@@ -90,6 +90,7 @@ export function useSellers() {
       const seller: Seller = {
         username: profile.username,
         avatarUrl: profile.avatarUrl,
+        country: profile.country,
         rating: profile.rating,
         itemCount: null,
         totalListings: null,

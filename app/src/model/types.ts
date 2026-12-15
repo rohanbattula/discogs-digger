@@ -78,6 +78,8 @@ export interface Listing {
 export interface Seller {
   username: string;
   avatarUrl: string | null;
+  /** Country from the Discogs profile's location; null until known. */
+  country: string | null;
   /** Seller rating, percent. */
   rating: number | null;
   /** Electronic vinyl listings kept after sync (FR-2.2). */

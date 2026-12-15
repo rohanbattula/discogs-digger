@@ -35,10 +35,11 @@ export function syncLabel(s: Pick<Seller, 'lastSyncedAt'>, nowMs: number, stale:
   return `Synced ${relativeTime(s.lastSyncedAt, nowMs)}${stale ? ' · stale' : ''}`;
 }
 
-/** The seller screen's line: "99.9% positive · 1,284 electronic vinyl · synced 2h ago". Seller country isn't stored. */
-export function sellerHeaderLine(s: Pick<Seller, 'rating' | 'itemCount' | 'lastSyncedAt'>, nowMs: number): string {
+/** The seller screen's line: "99.9% positive · Germany · 1,284 electronic vinyl · synced 2h ago". */
+export function sellerHeaderLine(s: Pick<Seller, 'rating' | 'country' | 'itemCount' | 'lastSyncedAt'>, nowMs: number): string {
   const parts: string[] = [];
   if (s.rating !== null) parts.push(`${Math.round(s.rating * 10) / 10}% positive`);
+  if (s.country) parts.push(s.country);
   if (s.itemCount !== null) parts.push(`${formatCount(s.itemCount)} electronic vinyl`);
   if (s.lastSyncedAt) parts.push(`synced ${relativeTime(s.lastSyncedAt, nowMs)}`);
   return parts.join(' · ');
