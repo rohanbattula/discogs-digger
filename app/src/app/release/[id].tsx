@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { useBuy } from '../../browser/useBuy';
 import { useData } from '../../sellers/SellersContext';
+import { useCrate } from '../../sellers/hooks';
 import { useWantlist } from '../../ui/useWantlist';
 import { convert } from '../../fx/rates';
 import { useFx } from '../../fx';
@@ -80,6 +81,19 @@ export default function ReleaseScreen() {
   const username = (state.status === 'signedOut' ? '' : state.username) ?? '';
   const wantlist = useWantlist(releaseId, username);
   const cheapest = otherListings[0];
+  const crate = useCrate();
+  const crated = otherListings.filter((l) => crate.has(l.id));
+  const toggleLike = cheapest
+    ? () => {
+        if (crated.length > 0) {
+          crated.forEach((l) => void crate.remove(l.id));
+          toast.show('Removed from Crate');
+        } else {
+          void crate.add(cheapest);
+          toast.show('Added to Crate');
+        }
+      }
+    : undefined;
 
   const showSkeleton = useDelayedFlag(150, query.isPending && valid);
 
@@ -99,6 +113,8 @@ export default function ReleaseScreen() {
         onPlayAll={playVideo && firstVideo ? () => playVideo(firstVideo.id) : undefined}
         onBuyCheapest={cheapest ? () => buy(cheapest.id) : undefined}
         onBuyListing={buy}
+        liked={crated.length > 0}
+        onToggleLike={toggleLike}
         wanted={wantlist.wanted === true}
         onToggleWantlist={
           username
@@ -120,6 +136,8 @@ export default function ReleaseScreen() {
         otherListings={otherListings}
         onBuyCheapest={cheapest ? () => buy(cheapest.id) : undefined}
         onBuyListing={buy}
+        liked={crated.length > 0}
+        onToggleLike={toggleLike}
         status={query.isError ? 'error' : 'loading'}
         onRetry={() => void query.refetch()}
         retrying={query.isFetching}
@@ -140,6 +158,11 @@ export default function ReleaseScreen() {
       >
         <Text style={[type.body, { color: colors.accent }]}>Back</Text>
       </Pressable>
+      {!!cheapest && (
+        <Text pointerEvents="none" numberOfLines={1} style={[type.rowTitle, { color: colors.text, position: 'absolute', top: insets.top, left: 80, right: 80, lineHeight: layout.minTouch, textAlign: 'center' }]}>
+          {cheapest.seller}
+        </Text>
+      )}
       {body}
     </View>
   );

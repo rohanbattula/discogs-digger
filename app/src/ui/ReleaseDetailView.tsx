@@ -1,9 +1,10 @@
+import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useState } from 'react';
 import { FlatList, Linking, Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 
 import { colors, layout, radii, spacing, type } from '../theme/tokens';
-import { formatConverted } from '../fx/rates';
+import { formatConverted, formatPrice } from '../fx/rates';
 import { useFx } from '../fx';
 import { useMiniPlayerInset } from '../player/inset';
 import type { Listing } from '../model/types';
@@ -28,6 +29,9 @@ interface Props {
   /** FR-6.7; the button is hidden while this is absent. It adds or removes. */
   onToggleWantlist?: () => void;
   wanted?: boolean;
+  /** Heart in the action row: in the Crate or not. Hidden while onToggleLike is absent. */
+  liked?: boolean;
+  onToggleLike?: () => void;
   /**
    * 'loading' and 'error' mean `release` holds only what was already known
    * (header, a thumbnail). The artwork and tracklist show a placeholder or
@@ -38,6 +42,14 @@ interface Props {
   retrying?: boolean;
 }
 
+/** The seller's own price first, the converted one second (same as seller rows). */
+function copyPrices(l: Listing, currency: string, rates: Parameters<typeof formatConverted>[3]): string[] {
+  const own = formatPrice(l.price, l.currency);
+  if (l.currency.toUpperCase() === currency.toUpperCase()) return [own];
+  const converted = formatConverted(l.price, l.currency, currency, rates);
+  return converted === own ? [own] : [own, converted];
+}
+
 function Chip({ label }: { label: string }) {
   return (
     <Text style={[type.caption, { color: colors.text, backgroundColor: colors.raised, paddingHorizontal: 10, lineHeight: 24, borderRadius: radii.chip, overflow: 'hidden' }]}>
@@ -46,14 +58,27 @@ function Chip({ label }: { label: string }) {
   );
 }
 
-function Gallery({ images, status, onRetry, retrying }: { images: string[]; status: 'ready' | 'loading' | 'error'; onRetry?: () => void; retrying?: boolean }) {
+/** The title sits on a dark band across the bottom of the artwork. */
+function TitleOverlay({ title }: { title: string }) {
+  if (!title) return null;
+  return (
+    <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, paddingHorizontal: spacing.md, paddingVertical: spacing.sm, backgroundColor: 'rgba(0,0,0,0.6)' }}>
+      <Text accessibilityRole="header" numberOfLines={2} style={[type.section, { color: colors.text }]}>
+        {title}
+      </Text>
+    </View>
+  );
+}
+
+function Gallery({ images, title, status, onRetry, retrying }: { images: string[]; title: string; status: 'ready' | 'loading' | 'error'; onRetry?: () => void; retrying?: boolean }) {
   const { width } = useWindowDimensions();
   const [page, setPage] = useState(0);
   const side = (width - ART) / 2;
   if (images.length === 0) {
     return (
-      <View style={{ marginTop: spacing.sm, alignSelf: 'center', width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' }}>
+      <View style={{ marginTop: spacing.sm, alignSelf: 'center', width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
         {status === 'error' && onRetry ? <InlineError message="Couldn't load artwork" onRetry={onRetry} busy={retrying} /> : null}
+        <TitleOverlay title={title} />
       </View>
     );
   }
@@ -69,13 +94,16 @@ function Gallery({ images, status, onRetry, retrying }: { images: string[]; stat
         contentContainerStyle={{ paddingHorizontal: side, gap: GAP, paddingTop: spacing.sm }}
         onMomentumScrollEnd={(e) => setPage(Math.round(e.nativeEvent.contentOffset.x / (ART + GAP)))}
         renderItem={({ item, index }) => (
-          <Image
-            source={{ uri: item }}
-            accessibilityLabel={`Artwork ${index + 1} of ${images.length}`}
-            contentFit="cover"
-            transition={150}
-            style={{ width: ART, height: ART, borderRadius: radii.gridArt, backgroundColor: colors.raised }}
-          />
+          <View style={{ width: ART, height: ART, borderRadius: radii.gridArt, overflow: 'hidden', backgroundColor: colors.raised }}>
+            <Image
+              source={{ uri: item }}
+              accessibilityLabel={`Artwork ${index + 1} of ${images.length}`}
+              contentFit="cover"
+              transition={150}
+              style={{ width: ART, height: ART }}
+            />
+            <TitleOverlay title={title} />
+          </View>
         )}
       />
       {status === 'error' && onRetry && (
@@ -121,19 +149,16 @@ function PlayButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onPlayAll, onBuyCheapest, onToggleWantlist, wanted, status = 'ready', onRetry, retrying }: Props) {
+export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onPlayAll, onBuyCheapest, onToggleWantlist, wanted, liked, onToggleLike, status = 'ready', onRetry, retrying }: Props) {
   const miniInset = useMiniPlayerInset();
   const { currency, rates } = useFx();
   const meta = [r.label, r.catno, r.year, r.country].filter(Boolean).join(' · ');
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 + miniInset }}>
-      <Gallery images={r.images} status={status} onRetry={onRetry} retrying={retrying} />
+      <Gallery images={r.images} title={r.title} status={status} onRetry={onRetry} retrying={retrying} />
 
       <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs }}>
-        <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
-          {r.title}
-        </Text>
-        <Text style={[type.body, { color: colors.secondary }]}>{r.artist}</Text>
+        <Text style={[type.body, { color: colors.text }]}>{r.artist}</Text>
         {!!meta && <Text style={[type.secondary, { color: colors.tertiary }]}>{meta}</Text>}
         {r.formats.length > 0 && (
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: spacing.sm }}>
@@ -142,9 +167,21 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
             ))}
           </View>
         )}
-        {(onPlayAll || onBuyCheapest) && (
+        {(onPlayAll || onBuyCheapest || onToggleLike) && (
           <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
             {onPlayAll && <ActionButton testID="release-play-all" label="Play all" primary onPress={onPlayAll} />}
+            {onToggleLike && (
+              <Pressable
+                testID="release-like"
+                accessibilityRole="button"
+                accessibilityLabel={liked ? 'Remove from Crate' : 'Add to Crate'}
+                accessibilityState={{ selected: !!liked }}
+                onPress={onToggleLike}
+                style={{ width: layout.minTouch, minHeight: layout.minTouch, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }}
+              >
+                <Ionicons name={liked ? 'heart' : 'heart-outline'} size={22} color={liked ? colors.accent : colors.text} />
+              </Pressable>
+            )}
             {onBuyCheapest && <ActionButton testID="release-buy" label="Buy" accessibilityLabel="Buy the cheapest copy" onPress={onBuyCheapest} />}
           </View>
         )}
@@ -175,35 +212,45 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
           <Text accessibilityRole="header" style={[type.section, { color: colors.text, paddingHorizontal: spacing.xl, marginBottom: spacing.sm }]}>
             Tracklist
           </Text>
-          {r.tracklist.map((t, i) => (
-            <View
-              key={`${t.position}-${i}`}
-              accessible
-              accessibilityLabel={`${t.position} ${t.title}${t.videoId ? '' : ', no video'}`}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: spacing.md,
-                minHeight: 52,
-                paddingLeft: spacing.xl,
-                paddingRight: spacing.sm,
-                borderBottomWidth: 1,
-                borderBottomColor: colors.hairline,
-                opacity: t.videoId ? 1 : 0.45,
-              }}
-            >
-              <Text style={[type.secondary, { color: colors.tertiary, width: 28 }]}>{t.position}</Text>
-              <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text, flex: 1 }]}>
-                {t.title}
-              </Text>
-              <Text style={[type.caption, { color: colors.tertiary }]}>{t.duration}</Text>
-              {t.videoId && onPlayVideo ? (
-                <PlayButton label={`Play ${t.title}`} onPress={() => onPlayVideo(t.videoId!)} />
-              ) : (
-                <View style={{ width: layout.minTouch }} />
-              )}
-            </View>
-          ))}
+          {r.tracklist.map((t, i) => {
+            const playable = !!t.videoId && !!onPlayVideo;
+            return (
+              <Pressable
+                key={`${t.position}-${i}`}
+                accessibilityRole={playable ? 'button' : undefined}
+                accessibilityLabel={`${t.position} ${t.title}${t.videoId ? '' : ', no video'}`}
+                disabled={!playable}
+                onPress={playable ? () => onPlayVideo(t.videoId!) : undefined}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: spacing.md,
+                  minHeight: 52,
+                  paddingLeft: spacing.xl,
+                  paddingRight: spacing.sm,
+                  borderBottomWidth: 1,
+                  borderBottomColor: colors.hairline,
+                }}
+              >
+                <Text style={[type.secondary, { color: colors.tertiary, width: 28, opacity: t.videoId ? 1 : 0.45 }]}>{t.position}</Text>
+                <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text, flex: 1, opacity: t.videoId ? 1 : 0.45 }]}>
+                  {t.title}
+                </Text>
+                <Text style={[type.caption, { color: colors.tertiary }]}>{t.duration}</Text>
+                {t.videoId ? (
+                  onPlayVideo ? (
+                    <View style={{ width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}>
+                      <Text style={[type.rowTitle, { color: colors.accent }]}>▶</Text>
+                    </View>
+                  ) : (
+                    <View style={{ width: layout.minTouch }} />
+                  )
+                ) : (
+                  <Text style={[type.caption, { color: colors.tertiary, minWidth: 64, textAlign: 'right', paddingRight: spacing.sm }]}>No video</Text>
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       )}
 
@@ -233,7 +280,7 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
               <View style={{ flex: 1 }}>
                 <Text style={[type.rowTitle, { color: colors.text }]}>{l.seller}</Text>
                 <Text style={[type.caption, { color: colors.secondary }]}>
-                  {[formatConverted(l.price, l.currency, currency, rates), conditionText(l)].filter(Boolean).join(' · ')}
+                  {[...copyPrices(l, currency, rates), conditionText(l)].filter(Boolean).join(' · ')}
                 </Text>
               </View>
               {onBuyListing && (
