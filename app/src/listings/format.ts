@@ -27,10 +27,17 @@ export function heardReleaseIdsFor(listings: readonly Listing[], heardListingIds
   return out;
 }
 
-/** "Label · cat# · year · format" for a row's meta line; leaves out what isn't known. */
-export function metaLine(l: Pick<Listing, 'catno' | 'release'>): string {
+/** A row's meta line in two parts: the label, which a row shortens first, and "cat# · year · format", which it keeps whole. */
+export function metaParts(l: Pick<Listing, 'catno' | 'release'>): { label: string; rest: string } {
   const r = l.release;
   const label = r?.labels[0];
   const format = r ? r.formatDescriptions.filter((d) => /^(\d+"|LP|EP|Maxi-Single|Single|Album)$/i.test(d)).slice(0, 2).join(' ') : '';
-  return [label?.name, l.catno || label?.catno, r?.year, format].filter((x) => x !== undefined && x !== null && x !== '').join(' · ');
+  const known = (xs: (string | number | null | undefined)[]) => xs.filter((x) => x !== undefined && x !== null && x !== '').join(' · ');
+  return { label: label?.name ?? '', rest: known([l.catno || label?.catno, r?.year, format]) };
+}
+
+/** "Label · cat# · year · format" for a row's meta line; leaves out what isn't known. */
+export function metaLine(l: Pick<Listing, 'catno' | 'release'>): string {
+  const { label, rest } = metaParts(l);
+  return [label, rest].filter(Boolean).join(' · ');
 }
