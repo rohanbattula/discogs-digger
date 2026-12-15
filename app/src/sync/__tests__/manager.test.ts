@@ -1,5 +1,6 @@
 import { createMemoryStore } from '../../db/memoryStore';
 import { listing, seller } from '../../db/testing';
+import { AuthExpiredError, DiscogsHttpError, NetworkError } from '../../discogs/queue';
 import { loadSyncMeta } from '../meta';
 import { SyncManager } from '../manager';
 import type { SyncDeps } from '../engine';
@@ -69,5 +70,66 @@ describe('loadSyncMeta', () => {
         fetchStyles: async () => [],
       }),
     ).rejects.toThrow('offline');
+  });
+});
+
+describe('SyncManager retries', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('retries a failed sync by itself, further apart each time, then stops', async () => {
+    const d = deps();
+    let calls = 0;
+    d.fetchPage = async () => {
+      calls++;
+      throw new DiscogsHttpError(503);
+    };
+    const m = new SyncManager(() => d);
+    await m.start('Wax_Co');
+    expect(m.get('Wax_Co')).toMatchObject({ state: 'error', error: "Discogs didn't answer." });
+    expect(m.issues()).toMatchObject([{ username: 'Wax_Co', reason: "Discogs didn't answer" }]);
+    expect(m.issues()[0].retryAt).toBe(Date.now() + 30_000);
+
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(calls).toBe(2);
+    expect(m.issues()[0].retryAt).toBe(Date.now() + 60_000);
+    await jest.advanceTimersByTimeAsync(60_000);
+    await jest.advanceTimersByTimeAsync(120_000);
+    expect(calls).toBe(4);
+    expect(m.issues()).toMatchObject([{ retryAt: null }]);
+    await jest.advanceTimersByTimeAsync(600_000);
+    expect(calls).toBe(4);
+  });
+
+  it('does not retry when the session expired, and Cancel drops a pending retry', async () => {
+    const d = deps();
+    d.fetchPage = async () => {
+      throw new AuthExpiredError();
+    };
+    const m = new SyncManager(() => d);
+    await m.start('Wax_Co');
+    expect(m.issues()).toMatchObject([{ retryable: false, retryAt: null }]);
+
+    d.fetchPage = async () => {
+      throw new DiscogsHttpError(500);
+    };
+    await m.start('Wax_Co');
+    expect(m.issues()[0].retryAt).not.toBeNull();
+    m.cancel('Wax_Co');
+    expect(m.issues()).toEqual([]);
+  });
+
+  it('a successful run clears the issue', async () => {
+    const d = deps();
+    d.fetchPage = async () => {
+      throw new NetworkError();
+    };
+    const m = new SyncManager(() => d);
+    await m.start('Wax_Co');
+    expect(m.issues()[0].reason).toBe("You're offline");
+    d.fetchPage = async (_u, page) => ({ listings: [], page, pages: 1, total: 0 });
+    await jest.advanceTimersByTimeAsync(30_000);
+    expect(m.issues()).toEqual([]);
+    expect(m.get('Wax_Co').state).toBe('done');
   });
 });

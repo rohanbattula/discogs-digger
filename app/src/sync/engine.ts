@@ -1,5 +1,6 @@
 import type { Store } from '../db/store';
 import { AbortError, DiscogsHttpError } from '../discogs/queue';
+import { describeSyncError, LOOKUP_FAILED, SyncIssue } from './errors';
 import type { Listing, ReleaseInfo, SyncProgress } from '../model/types';
 import type { ReleaseRow } from '../supabase/client';
 import { InventoryPage, isVinylFormat, releaseFromRow } from './mapping';
@@ -30,6 +31,8 @@ export interface SyncDeps {
   /** Lets the UI thread breathe between batches (NFR-10). */
   yieldToUi?(): Promise<void>;
   pageLimit?: number;
+  /** A failure the user should hear about: a sync page failed, or the catalog lookup did (FR-8.10). */
+  onIssue?(issue: SyncIssue): void;
 }
 
 export type SyncMode = 'auto' | 'full';
@@ -161,6 +164,7 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       } catch {
         supabaseDown = true; // NFR-12: don't retry on every page of this run
         limited = true;
+        deps.onIssue?.(LOOKUP_FAILED);
       }
     }
     const fresh: ReleaseInfo[] = [];
@@ -403,8 +407,10 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
     if (signal.aborted || e instanceof AbortError) {
       progress.state = 'cancelled';
     } else {
+      const issue = describeSyncError(e);
       progress.state = 'error';
-      progress.error = e instanceof Error ? e.message : String(e);
+      progress.error = `${issue.reason}.`;
+      deps.onIssue?.(issue);
     }
     await store.updateSeller(username, { itemCount: await store.countListings(username) });
   }
