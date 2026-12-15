@@ -36,10 +36,14 @@ function useStoreQuery<T>(
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let seq = 0;
+    let applied = 0;
     const read = () => {
       const mine = ++seq;
       loadRef.current().then((v) => {
-        if (alive && mine === seq) {
+        // Apply any read newer than the last one applied: during a sync a read can take longer than the
+        // gap between writes, and dropping every read that was overtaken left the list empty until the end.
+        if (alive && mine > applied) {
+          applied = mine;
           setValue(v);
           setLoaded(true);
         }

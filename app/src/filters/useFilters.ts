@@ -32,7 +32,17 @@ export function useFilteredListings(
     () => ({ passedReleaseIds, lastVisitAt, rates, currency, heardReleaseIds }),
     [passedReleaseIds, lastVisitAt, rates, currency, heardReleaseIds],
   );
-  const facets = useMemo(() => computeFacets(prepared, stableCtx), [prepared, stableCtx]);
+  // Counts cover what the list can show, so a chip's count matches the results it gives: passed and heard
+  // releases are out of the tally while they are hidden.
+  const { showPassed, hideHeard } = filters;
+  const facets = useMemo(() => {
+    const visible = prepared.filter(
+      (p) =>
+        (showPassed || !stableCtx.passedReleaseIds.has(p.listing.releaseId)) &&
+        !(hideHeard && stableCtx.heardReleaseIds?.has(p.listing.releaseId)),
+    );
+    return computeFacets(visible, stableCtx);
+  }, [prepared, stableCtx, showPassed, hideHeard]);
   // Typing and tapping chips stay responsive: the results follow at lower priority (NFR-10).
   const deferredFilters = useDeferredValue(filters);
   // NFR-8.6: the timing is logged in an effect; recording it while rendering updates PerfOverlay mid-render.
