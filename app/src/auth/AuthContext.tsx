@@ -29,6 +29,11 @@ interface AuthValue {
   dismissExpired(): void;
 }
 
+/** A 401 this soon after "Not now" is a leftover of the same expiry, not a new ask. */
+const REASK_AFTER_DISMISS_MS = 3000;
+let lastDismissedAt = 0;
+const dismissedRecently = () => Date.now() - lastDismissedAt < REASK_AFTER_DISMISS_MS;
+
 const AuthContext = createContext<AuthValue | null>(null);
 
 export function AuthProvider({ children }: PropsWithChildren) {
@@ -43,7 +48,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
         consumerKey: config.discogsConsumerKey,
         consumerSecret: config.discogsConsumerSecret,
         getCredentials,
-        onAuthExpired: () => dispatch({ type: 'expired' }),
+        onAuthExpired: () => {
+          // Requests already in flight when "Not now" was tapped fail with the same 401.
+          if (dismissedRecently()) return;
+          dispatch({ type: 'expired' });
+        },
       }),
     [],
   );
@@ -104,7 +113,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
     dispatch({ type: 'signedOut' });
   }, [queryClient]);
 
-  const dismissExpired = useCallback(() => dispatch({ type: 'expiredDismissed' }), []);
+  const dismissExpired = useCallback(() => {
+    lastDismissedAt = Date.now();
+    dispatch({ type: 'expiredDismissed' });
+  }, []);
 
   const value = useMemo(
     () => ({ state, ready, client, signIn, signOut, dismissExpired }),

@@ -31,8 +31,11 @@ export function authReducer(state: AuthState, action: AuthAction): AuthState {
     }
     case 'expired': {
       const username = usernameOf(state);
-      // A 401 during a first sign-in is a failed sign-in, not an expired session.
-      if (state.status === 'expired' || username === undefined) return state;
+      // A 401 during a first sign-in is a failed sign-in, not an expired session;
+      // one during a re-sign-in is a leftover from the old session.
+      if (username === undefined || state.status === 'signingIn') return state;
+      // A new 401 after "Not now" asks again (FR-1.5).
+      if (state.status === 'expired') return state.dismissed ? { ...state, dismissed: false } : state;
       return { status: 'expired', username, dismissed: false };
     }
     case 'expiredDismissed':
