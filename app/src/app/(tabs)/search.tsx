@@ -10,7 +10,7 @@ import { heardReleaseIdsFor } from '../../listings/format';
 import { useHeard, usePassed } from '../../sellers/hooks';
 import { useSettings } from '../../settings/SettingsProvider';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { useTriage } from '../../player';
+import { useBuy } from '../../browser/useBuy';
 import { useData } from '../../sellers/SellersContext';
 import { addRecent, MIN_QUERY, parseRecent, RECENT_KEY, searchIndex, type ReleaseHit } from '../../search/local';
 import { useStockIndex } from '../../search/useStockIndex';
@@ -50,7 +50,7 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const { store } = useData();
   const { currency, rates } = useFx();
-  const triage = useTriage();
+  const buy = useBuy();
   const { index, sellerCount, loaded } = useStockIndex();
   const { settings } = useSettings();
   const passed = usePassed();
@@ -122,7 +122,7 @@ export default function Search() {
           seller={c.seller}
           price={formatConverted(c.price, c.currency, currency, rates) + (c.currency.toUpperCase() === currency.toUpperCase() ? '' : ` (${formatPrice(c.price, c.currency)})`)}
           cond={[c.mediaCondition, c.sleeveCondition].filter(Boolean).join(' / ')}
-          onBuy={() => triage.buy(c.id)}
+          onBuy={() => buy(c.id)}
         />
       ))}
     </View>

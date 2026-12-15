@@ -60,6 +60,21 @@ describe('runStatusChecks', () => {
     });
     expect(seen).toEqual([[3, 'sold'], [1, 'for_sale']]);
   });
+  it('reports a failed check so the screen can offer a retry (NFR-14)', async () => {
+    const failed: number[] = [];
+    await runStatusChecks({
+      ids: [1, 2],
+      concurrency: 1,
+      signal: new AbortController().signal,
+      check: async (id) => {
+        if (id === 2) throw new Error('offline');
+        return 'for_sale';
+      },
+      onResult: () => {},
+      onError: (id) => failed.push(id),
+    });
+    expect(failed).toEqual([2]);
+  });
   it('stops when aborted', async () => {
     const ac = new AbortController();
     const seen: number[] = [];

@@ -1,5 +1,5 @@
 import type { DiscogsClient } from '../../discogs/client';
-import { matchVideos, parseRelease, youTubeId, conditionText, releaseQuery } from '../release';
+import { matchVideos, parseRelease, youTubeId, conditionText, releaseQuery, type ReleaseKv } from '../release';
 
 describe('youTubeId', () => {
   it('reads watch, short and embed links', () => {
@@ -77,6 +77,35 @@ describe('conditionText and releaseQuery', () => {
     const q = releaseQuery(client, 42);
     expect(q.queryKey).toEqual(['release', 42]);
     expect((await q.queryFn()).title).toBe('T');
-    expect(getJson).toHaveBeenCalledWith('/releases/42');
+    expect(getJson).toHaveBeenCalledWith('/releases/42', { signal: undefined });
+  });
+
+  it('passes the abort signal on (NFR-11)', async () => {
+    const getJson = jest.fn(async () => ({ title: 'T' }));
+    const client = { request: jest.fn(), getJson } as unknown as DiscogsClient;
+    const ac = new AbortController();
+    await releaseQuery(client, 42).queryFn({ signal: ac.signal });
+    expect(getJson).toHaveBeenCalledWith('/releases/42', { signal: ac.signal });
+  });
+
+  it('keeps the parsed release in the store and opens from it next time (NFR-13)', async () => {
+    const data = new Map<string, string>();
+    const kv: ReleaseKv = { getKv: async (k) => data.get(k) ?? null, setKv: async (k, v) => void data.set(k, v) };
+    const getJson = jest.fn(async () => ({ title: 'T', artists: [{ name: 'A' }], tracklist: [{ position: 'A1', title: 'One' }] }));
+    const client = { request: jest.fn(), getJson } as unknown as DiscogsClient;
+    const first = await releaseQuery(client, 42, kv).queryFn();
+    await Promise.resolve();
+    expect(data.size).toBe(1);
+    getJson.mockRejectedValue(new Error('offline'));
+    const again = await releaseQuery(client, 42, kv).queryFn();
+    expect(again).toEqual(first);
+    expect(getJson).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores a stored value that is not a release', async () => {
+    const kv: ReleaseKv = { getKv: async () => '{"id":7}', setKv: async () => {} };
+    const getJson = jest.fn(async () => ({ title: 'T' }));
+    const client = { request: jest.fn(), getJson } as unknown as DiscogsClient;
+    expect((await releaseQuery(client, 42, kv).queryFn()).title).toBe('T');
   });
 });

@@ -11,7 +11,7 @@ import type { CrateItem } from '../../db';
 import { useFx } from '../../fx';
 import type { Listing } from '../../model/types';
 import { useRenderTiming } from '../../perf/useRenderTiming';
-import { listingsToQueue, usePlayerActions, useTriage } from '../../player';
+import { listingsToQueue, usePlayerActions } from '../../player';
 import { heardReleaseIdsFor } from '../../listings/format';
 import { useCrate, useHeard } from '../../sellers/hooks';
 import { useData } from '../../sellers/SellersContext';
@@ -20,6 +20,8 @@ import { colors, layout, spacing, type } from '../../theme/tokens';
 import { EmptyState } from '../../ui/EmptyState';
 import { RowSkeletons } from '../../ui/RowSkeleton';
 import { useDelayedFlag } from '../../ui/useDelayedFlag';
+import { useBuy } from '../../browser/useBuy';
+import { InlineError } from '../../ui/InlineError';
 import { useToast } from '../../ui/ToastProvider';
 
 type Row =
@@ -36,10 +38,10 @@ export default function Crate() {
   const { items, remove, add } = useCrate();
   const { currency, rates } = useFx();
   const actions = usePlayerActions();
-  const triage = useTriage();
+  const buy = useBuy();
   const toast = useToast();
   const [view, setView] = useState<(typeof VIEWS)[number]>('By seller');
-  const status = useCrateStatus(items, true);
+  const { found: status, failed: failedChecks, retry: retryChecks } = useCrateStatus(items, true);
   // useCrate starts empty; wait for the first read so an empty Crate isn't flashed (FR-8.6).
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
@@ -109,6 +111,9 @@ export default function Crate() {
         )}
       </View>
       {items.length > 0 && <Segmented options={VIEWS} value={view} onChange={setView} />}
+      {failedChecks > 0 && (
+        <InlineError message={failedChecks === 1 ? "Couldn't check 1 record" : `Couldn't check ${failedChecks} records`} onRetry={retryChecks} />
+      )}
       {unavailable.length > 0 && (
         <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: layout.minTouch }}>
           <Text style={[type.secondary, { color: colors.warning, flex: 1 }]}>{unavailable.length} no longer for sale</Text>
@@ -152,7 +157,7 @@ export default function Crate() {
             currency={currency}
             rates={rates}
             onOpen={() => router.push({ pathname: '/release/[id]', params: { id: String(r.item.listing.releaseId) } })}
-            onBuy={() => triage.buy(r.item.listingId)}
+            onBuy={() => buy(r.item.listingId)}
             onRemove={() => removeItem(r.item)}
           />
         )

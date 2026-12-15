@@ -140,15 +140,44 @@ export function parseRelease(raw: RawRelease, id: number): ReleaseDetail {
   };
 }
 
+export const RELEASE_KV_PREFIX = 'release.v1:';
+
+/** The slice of the store the release query keeps its copy in. */
+export interface ReleaseKv {
+  getKv(key: string): Promise<string | null>;
+  setKv(key: string, value: string): Promise<void>;
+}
+
+/** A stored release, or null when it is missing or not the shape this version writes. */
+export function parseStoredRelease(raw: string | null, id: number): ReleaseDetail | null {
+  if (!raw) return null;
+  try {
+    const v = JSON.parse(raw) as Partial<ReleaseDetail>;
+    return v && v.id === id && Array.isArray(v.tracklist) && Array.isArray(v.images) && Array.isArray(v.otherVideos) ? (v as ReleaseDetail) : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The one TanStack Query definition of a release (FR-7.1: fetched once, then
  * cached in memory). The route and any prefetch on press (NFR-8.2) share it,
  * so the key is always ['release', releaseId] with a number.
+ *
+ * With a `kv`, the parsed release is also kept on disk (NFR-13): a release
+ * seen before opens without the network, including after a restart.
  */
-export function releaseQuery(client: DiscogsClient, releaseId: number) {
+export function releaseQuery(client: DiscogsClient, releaseId: number, kv?: ReleaseKv) {
+  const key = `${RELEASE_KV_PREFIX}${releaseId}`;
   return {
     queryKey: ['release', releaseId] as const,
     staleTime: Infinity,
-    queryFn: async () => parseRelease(await client.getJson<RawRelease>(`/releases/${releaseId}`), releaseId),
+    queryFn: async ({ signal }: { signal?: AbortSignal } = {}): Promise<ReleaseDetail> => {
+      const stored = kv ? parseStoredRelease(await kv.getKv(key).catch(() => null), releaseId) : null;
+      if (stored) return stored;
+      const parsed = parseRelease(await client.getJson<RawRelease>(`/releases/${releaseId}`, { signal }), releaseId);
+      if (kv) void kv.setKv(key, JSON.stringify(parsed)).catch(() => {});
+      return parsed;
+    },
   };
 }
