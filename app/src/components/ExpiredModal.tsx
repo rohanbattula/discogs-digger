@@ -32,8 +32,12 @@ export function ExpiredModal() {
           <Text style={[type.section, { color: colors.text, marginBottom: spacing.sm }]}>
             Your Discogs session expired.
           </Text>
-          <Button label="Sign in with Discogs" onPress={signIn} />
-          <Button label="Not now" variant="plain" onPress={dismissExpired} />
+          <View testID="expired-sign-in">
+            <Button label="Sign in with Discogs" onPress={signIn} />
+          </View>
+          <View testID="expired-not-now">
+            <Button label="Not now" variant="plain" onPress={dismissExpired} />
+          </View>
         </View>
       </View>
     </Modal>

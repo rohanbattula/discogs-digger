@@ -171,6 +171,58 @@ describe('cancel', () => {
   });
 });
 
+describe('item count', () => {
+  it('grows while the sync runs', async () => {
+    const h = harness(inventory(250));
+    await addSeller(h);
+    const seen: (number | null)[] = [];
+    const orig = h.deps.fetchPage;
+    h.deps.fetchPage = async (u, p, s) => {
+      seen.push((await h.store.getSeller('Wax_Co'))?.itemCount ?? null);
+      return orig(u, p, s);
+    };
+    await run(h);
+    expect(seen).toEqual([null, 100, 200]);
+  });
+});
+
+describe('resume', () => {
+  it('continues a cancelled first sync from the next page and still finishes properly', async () => {
+    const h = harness(inventory(300));
+    await addSeller(h);
+    const ac = new AbortController();
+    const orig = h.deps.fetchPage;
+    h.deps.fetchPage = async (u, p, s) => {
+      const r = await orig(u, p, s);
+      if (p === 2) ac.abort();
+      return r;
+    };
+    await run(h, 'auto', ac.signal);
+    h.deps.fetchPage = orig;
+    h.pageCalls.length = 0;
+    const res = await run(h);
+    expect(h.pageCalls).toEqual([3]);
+    expect(res).toMatchObject({ state: 'done', pagesDone: 3, pagesTotal: 3 });
+    const s = await h.store.getSeller('Wax_Co');
+    expect(s).toMatchObject({ itemCount: 300, totalListings: 300 });
+    // the listings from pages 1 and 2 weren't mistaken for gone ones
+    expect((await h.store.listingsBySeller('Wax_Co')).every((l) => l.status === 'for_sale')).toBe(true);
+    // a later refresh stops at the newest listing of the first page
+    h.pageCalls.length = 0;
+    await run(h);
+    expect(h.pageCalls).toEqual([1]);
+  });
+
+  it('starts over once a sync has finished', async () => {
+    const h = harness(inventory(150));
+    await addSeller(h);
+    await run(h);
+    h.pageCalls.length = 0;
+    await run(h, 'full');
+    expect(h.pageCalls).toEqual([1, 2]);
+  });
+});
+
 describe('page cap', () => {
   it('stops where Discogs refuses and flags the seller', async () => {
     const h = harness(inventory(500), { pageLimit: 3, refuseAfter: 3 });

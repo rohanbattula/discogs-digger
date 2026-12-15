@@ -107,8 +107,13 @@ export async function getInventoryPage(
 }
 
 /** GET /releases/{id}, raw (see releaseFromDiscogs for the Electronic + Vinyl check). */
-export function getRelease(client: DiscogsClient, id: number, signal?: AbortSignal): Promise<DiscogsReleaseJson> {
-  return client.getJson(`/releases/${id}`, { signal });
+export function getRelease(
+  client: DiscogsClient,
+  id: number,
+  signal?: AbortSignal,
+  priority?: number,
+): Promise<DiscogsReleaseJson> {
+  return client.getJson(`/releases/${id}`, { signal, priority });
 }
 
 export interface MarketplaceListing {

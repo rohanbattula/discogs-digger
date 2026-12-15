@@ -1,5 +1,6 @@
 import type { Store } from '../db/store';
 import { AbortError, DiscogsHttpError } from '../discogs/queue';
+import { describeSyncError, LOOKUP_FAILED, SyncIssue } from './errors';
 import type { Listing, ReleaseInfo, SyncProgress } from '../model/types';
 import type { ReleaseRow } from '../supabase/client';
 import { InventoryPage, isVinylFormat, releaseFromRow } from './mapping';
@@ -30,6 +31,8 @@ export interface SyncDeps {
   /** Lets the UI thread breathe between batches (NFR-10). */
   yieldToUi?(): Promise<void>;
   pageLimit?: number;
+  /** A failure the user should hear about: a sync page failed, or the catalog lookup did (FR-8.10). */
+  onIssue?(issue: SyncIssue): void;
 }
 
 export type SyncMode = 'auto' | 'full';
@@ -60,6 +63,26 @@ export function needsFullPass(prevTotal: number, gone: number): boolean {
 export const headKey = (u: string) => `head:${u.toLowerCase()}`;
 export const goneKey = (u: string) => `gone:${u.toLowerCase()}`;
 
+export const cursorKey = (u: string) => `cursor:${u.toLowerCase()}`;
+
+/** Where an unfinished first sync stops, so Resume and Retry carry on from there (FR-3.4). */
+interface Cursor {
+  next: number;
+  pages: number | null;
+  total: number | null;
+  newest: string | null;
+}
+
+function parseCursor(v: string | null): Cursor | null {
+  if (!v) return null;
+  try {
+    const c = JSON.parse(v) as Cursor;
+    return Number.isInteger(c.next) && c.next > 1 ? c : null;
+  } catch {
+    return null;
+  }
+}
+
 const isPagingRefused = (e: unknown) =>
   e instanceof DiscogsHttpError && e.status >= 400 && e.status < 500 && e.status !== 401 && e.status !== 429;
 
@@ -78,6 +101,11 @@ interface ScanResult {
 interface Head {
   at: number;
   id: number;
+}
+
+function headOf(raw: string): (Head & { raw: string }) | null {
+  const h = parseHead(raw);
+  return h ? { ...h, raw: raw.split('|')[0] } : null;
 }
 
 function parseHead(v: string | null): Head | null {
@@ -107,6 +135,7 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
     return { ...progress, state: 'error', error: 'Seller not found' };
   }
   const username = seller.username;
+  const first = seller.lastSyncedAt === null;
 
   // ---- release resolution (FR-3.3) -----------------------------------------
 
@@ -135,6 +164,7 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       } catch {
         supabaseDown = true; // NFR-12: don't retry on every page of this run
         limited = true;
+        deps.onIssue?.(LOOKUP_FAILED);
       }
     }
     const fresh: ReleaseInfo[] = [];
@@ -202,7 +232,7 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
 
   // ---- scanning --------------------------------------------------------------
 
-  async function scan(full: boolean, head: Head | null): Promise<ScanResult> {
+  async function scan(full: boolean, head: Head | null, resume: Cursor | null = null): Promise<ScanResult> {
     const r: ScanResult = {
       newCount: 0,
       total: null,
@@ -211,7 +241,23 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       seen: new Set(),
       newest: null,
     };
-    for (let page = 1; ; page++) {
+    // A first sync saves its place after every page; the pages before `resume.next` are already stored.
+    const saveCursor = full && first;
+    let newestRaw: string | null = null;
+    let pages: number | null = null;
+    let firstPage = 1;
+    if (resume) {
+      firstPage = resume.next;
+      r.total = resume.total;
+      pages = resume.pages;
+      newestRaw = resume.newest;
+      r.newest = newestRaw ? headOf(newestRaw) : null;
+      progress.pagesTotal = pages;
+      progress.pagesDone = firstPage - 1;
+      for (const id of await store.listingIdsBySeller(username)) r.seen.add(id);
+      if (pages !== null && firstPage > pages) return r;
+    }
+    for (let page = firstPage; ; page++) {
       if (signal.aborted) break;
       let p: InventoryPage;
       try {
@@ -221,13 +267,16 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
           r.capped = true; // Discogs refuses deep pages (Risks)
           break;
         }
+        if (resume && page === firstPage && e instanceof DiscogsHttpError && e.status === 404) break; // the stock shrank past the saved page
         throw e;
       }
       if (page === 1) {
         r.total = p.total;
         if (full) progress.pagesTotal = p.pages;
         r.newest = p.listings[0] ? { at: Date.parse(p.listings[0].postedAt), id: p.listings[0].id, raw: p.listings[0].postedAt } : null;
+        newestRaw = r.newest ? `${r.newest.raw}|${r.newest.id}` : null;
       }
+      pages = p.pages;
       const storedHere = await store.getListings(p.listings.map((l) => l.id));
       const stored = new Set(storedHere.keys());
 
@@ -246,6 +295,12 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       r.newCount += batch.length;
       await processPage(batch, storedHere);
       progress.pagesDone++;
+      // FR-2.2: the seller's count grows with the sync, not only at the end.
+      await store.updateSeller(username, { itemCount: await store.countListings(username) });
+      if (saveCursor && page < p.pages) {
+        const cursor: Cursor = { next: page + 1, pages, total: r.total, newest: newestRaw };
+        await store.setKv(cursorKey(username), JSON.stringify(cursor));
+      }
       emit();
       await yieldToUi();
 
@@ -302,9 +357,9 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
     await retryPending();
 
     const head = parseHead(await store.getKv(headKey(username)));
-    const first = seller.lastSyncedAt === null;
     let full = o.mode === 'full' || first;
-    let result = await scan(full, head);
+    const resume = first ? parseCursor(await store.getKv(cursorKey(username))) : null;
+    let result = await scan(full, head, resume);
 
     const prevTotal = seller.totalListings ?? 0;
     if (!full && !signal.aborted && result.total !== null) {
@@ -333,6 +388,7 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
         await store.setKv(goneKey(username), '0');
       }
       progress.state = 'done';
+      await store.setKv(cursorKey(username), '');
     }
 
     const patch: Parameters<Store['updateSeller']>[1] = {
@@ -353,8 +409,10 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
     if (signal.aborted || e instanceof AbortError) {
       progress.state = 'cancelled';
     } else {
+      const issue = describeSyncError(e);
       progress.state = 'error';
-      progress.error = e instanceof Error ? e.message : String(e);
+      progress.error = `${issue.reason}.`;
+      deps.onIssue?.(issue);
     }
     await store.updateSeller(username, { itemCount: await store.countListings(username) });
   }

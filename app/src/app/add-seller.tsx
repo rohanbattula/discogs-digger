@@ -6,7 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../auth/AuthContext';
 import { Button } from '../components/Button';
 import { getMarketplaceListing, getUserProfile, SellerProfile } from '../discogs/client';
-import { DiscogsHttpError } from '../discogs/queue';
+import { DiscogsHttpError, NetworkError } from '../discogs/queue';
 import { parseSellerInput } from '../sellers/parseSellerInput';
 import { formatCount } from '../sellers/format';
 import { useSellers } from '../sellers/hooks';
@@ -18,7 +18,7 @@ type Lookup =
   | { state: 'loading' }
   | { state: 'invalid' }
   | { state: 'notFound'; username: string }
-  | { state: 'failed' }
+  | { state: 'failed'; offline: boolean }
   | { state: 'found'; profile: SellerProfile };
 
 const LOOKUP_DELAY_MS = 400;
@@ -31,7 +31,8 @@ export default function AddSeller() {
   const { sellers, addSeller } = useSellers();
   const params = useLocalSearchParams<{ username?: string }>();
   const [text, setText] = useState(params.username ?? '');
-  const [result, setResult] = useState<{ text: string; lookup: Lookup } | null>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<{ text: string; attempt: number; lookup: Lookup } | null>(null);
 
   const raw = text.trim();
   const parsed = useMemo(() => parseSellerInput(raw), [raw]);
@@ -39,7 +40,7 @@ export default function AddSeller() {
     ? { state: 'empty' }
     : parsed.kind === 'invalid'
       ? { state: 'invalid' }
-      : result?.text === raw
+      : result?.text === raw && result.attempt === attempt
         ? result.lookup
         : { state: 'loading' };
 
@@ -47,7 +48,7 @@ export default function AddSeller() {
     if (!raw || parsed.kind === 'invalid') return;
     const ac = new AbortController();
     const done = (l: Lookup) => {
-      if (!ac.signal.aborted) setResult({ text: raw, lookup: l });
+      if (!ac.signal.aborted) setResult({ text: raw, attempt, lookup: l });
     };
     const timer = setTimeout(async () => {
       let username = parsed.kind === 'username' ? parsed.username : '';
@@ -59,14 +60,18 @@ export default function AddSeller() {
         }
         done({ state: 'found', profile: await getUserProfile(client, username, ac.signal) });
       } catch (e) {
-        done(e instanceof DiscogsHttpError && e.status === 404 ? { state: 'notFound', username } : { state: 'failed' });
+        done(
+          e instanceof DiscogsHttpError && e.status === 404
+            ? { state: 'notFound', username }
+            : { state: 'failed', offline: e instanceof NetworkError },
+        );
       }
     }, LOOKUP_DELAY_MS);
     return () => {
       clearTimeout(timer);
       ac.abort();
     };
-  }, [raw, parsed, client]);
+  }, [raw, parsed, client, attempt]);
 
   const found = lookup.state === 'found' ? lookup.profile : null;
   const existing = found ? sellers.find((s) => s.username.toLowerCase() === found.username.toLowerCase()) : undefined;
@@ -83,20 +88,27 @@ export default function AddSeller() {
       : lookup.state === 'notFound'
         ? `No Discogs user named ${lookup.username}.`
         : lookup.state === 'failed'
-          ? "Couldn't look this up. Check your connection."
+          ? lookup.offline
+            ? "You're offline."
+            : "Couldn't look this up."
           : null;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: Math.max(insets.top, spacing.xl), paddingHorizontal: spacing.xl }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Button variant="plain" label="Cancel" onPress={() => router.back()} />
+        <View testID="add-seller-cancel">
+          <Button variant="plain" label="Cancel" onPress={() => router.back()} />
+        </View>
         <Text accessibilityRole="header" style={[type.rowTitle, { color: colors.text }]}>
           Add seller
         </Text>
-        <Button variant="plain" label={existing ? 'Open' : 'Add'} onPress={submit} disabled={!found} />
+        <View testID="add-seller-submit">
+          <Button variant="plain" label={existing ? 'Open' : 'Add'} onPress={submit} disabled={!found} />
+        </View>
       </View>
 
       <TextInput
+        testID="add-seller-input"
         autoFocus
         autoCapitalize="none"
         autoCorrect={false}
@@ -126,7 +138,16 @@ export default function AddSeller() {
           <Text style={[type.secondary, { color: colors.secondary }]}>Finding seller…</Text>
         </View>
       ) : null}
-      {message ? <Text style={[type.secondary, { color: colors.error, marginTop: spacing.md }]}>{message}</Text> : null}
+      {message ? (
+        <Text testID="add-seller-message" style={[type.secondary, { color: colors.error, marginTop: spacing.md }]}>
+          {message}
+        </Text>
+      ) : null}
+      {lookup.state === 'failed' ? (
+        <View testID="add-seller-retry" style={{ alignSelf: 'flex-start' }}>
+          <Button variant="plain" label="Retry" onPress={() => setAttempt((n) => n + 1)} />
+        </View>
+      ) : null}
 
       {found ? (
         <View

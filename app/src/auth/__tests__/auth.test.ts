@@ -93,6 +93,16 @@ describe('authReducer', () => {
     expect(authReducer(s, { type: 'expiredDismissed' })).toMatchObject({ dismissed: true });
   });
 
+  it('asks again on a new 401 after "Not now"', () => {
+    const dismissed = authReducer(authReducer(signedIn, { type: 'expired' }), { type: 'expiredDismissed' });
+    expect(authReducer(dismissed, { type: 'expired' })).toMatchObject({ status: 'expired', dismissed: false });
+  });
+
+  it('ignores a 401 left over from the old session while signing in again', () => {
+    const again = authReducer(authReducer(signedIn, { type: 'expired' }), { type: 'signInStarted' });
+    expect(authReducer(again, { type: 'expired' })).toBe(again);
+  });
+
   it('keeps the username while re-signing in, and returns to expired if that fails', () => {
     const expired = authReducer(signedIn, { type: 'expired' });
     const again = authReducer(expired, { type: 'signInStarted' });

@@ -4,6 +4,7 @@ import {
   DiscogsHttpError,
   DiscogsQueue,
   FetchLike,
+  NetworkError,
   RateLimitEvent,
   ResponseLike,
 } from '../queue';
@@ -197,5 +198,40 @@ describe('DiscogsQueue', () => {
     const ac = new AbortController();
     ac.abort();
     await expect(q.request('u', { signal: ac.signal })).rejects.toBeInstanceOf(AbortError);
+  });
+
+  it('gives up on a network failure after two quick retries', async () => {
+    const fetch = jest.fn(async () => {
+      throw new TypeError('Network request failed');
+    });
+    const q = make(fetch);
+    const p = q.request('u');
+    const settled = expect(p).rejects.toBeInstanceOf(NetworkError);
+    await jest.advanceTimersByTimeAsync(2000);
+    await settled;
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it('serves higher priority jobs first among those waiting', async () => {
+    const order: string[] = [];
+    let release: () => void = () => {};
+    const fetch: FetchLike = async (url) => {
+      order.push(url);
+      if (url === 'first') await new Promise<void>((r) => (release = r));
+      return res(200, rl(50));
+    };
+    const q = make(fetch);
+    const all = [
+      q.request('first'),
+      q.request('background'),
+      q.request('visible', { priority: 1 }),
+      q.request('play', { priority: 2 }),
+      q.request('visible2', { priority: 1 }),
+    ];
+    await jest.advanceTimersByTimeAsync(10);
+    release();
+    await jest.advanceTimersByTimeAsync(10);
+    await Promise.all(all);
+    expect(order).toEqual(['first', 'play', 'visible', 'visible2', 'background']);
   });
 });

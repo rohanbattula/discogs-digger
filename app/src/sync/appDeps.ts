@@ -1,7 +1,9 @@
 import type { Store } from '../db/store';
+import { perf } from '../perf/perf';
 import { DiscogsClient, getInventoryPage, getRelease } from '../discogs/client';
 import { fetchDumpMeta, fetchStyles, getReleases } from '../supabase/client';
 import type { SyncDeps } from './engine';
+import { ReleaseFiller } from './ensure';
 import { releaseFromDiscogs } from './mapping';
 import { loadSyncMeta } from './meta';
 
@@ -13,7 +15,8 @@ export function createAppSyncDeps(store: Store, client: DiscogsClient): SyncDeps
     now: Date.now,
     // setTimeout(0) hands the JS thread back to touch handling between batches (NFR-10).
     yieldToUi: () => new Promise((r) => setTimeout(r, 0)),
-    fetchPage: (username, page, signal) => getInventoryPage(client, username, page, signal),
+    fetchPage: (username, page, signal) =>
+      perf.time(`inventory page ${page}`, 'fetch', () => getInventoryPage(client, username, page, signal)),
     getReleases,
     fetchRelease: async (id, signal) => releaseFromDiscogs(await getRelease(client, id, signal), styleNames),
     loadMeta: async () => {
@@ -22,4 +25,18 @@ export function createAppSyncDeps(store: Store, client: DiscogsClient): SyncDeps
       return meta;
     },
   };
+}
+
+/** NFR-12: fills in release details from Discogs for listings the catalog couldn't. */
+export function createAppReleaseFiller(store: Store, client: DiscogsClient): ReleaseFiller {
+  return new ReleaseFiller({
+    store,
+    now: Date.now,
+    fetchRelease: async (id, signal, priority, styleNames) =>
+      releaseFromDiscogs(await getRelease(client, id, signal, priority), styleNames),
+    loadMeta: async () => {
+      const meta = await loadSyncMeta(store, { fetchDumpMeta: () => fetchDumpMeta(), fetchStyles: () => fetchStyles() });
+      return { dumpDate: meta.dumpDate, styleNames: new Set(meta.styles.values()) };
+    },
+  });
 }

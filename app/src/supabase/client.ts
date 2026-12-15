@@ -1,6 +1,7 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
 import { config } from '../config';
+import { perf } from '../perf/perf';
 
 export interface ReleaseRow {
   id: number;
@@ -86,7 +87,10 @@ export function createReleaseLookup(o: LookupOptions) {
 
 export function getReleases(ids: number[]): Promise<Map<number, ReleaseRow>> {
   const supabase = getSupabase();
-  return createReleaseLookup({ rpc: (fn, args) => supabase.rpc(fn, args) })(ids);
+  // NFR-8.6: one timing per batch of up to 500 ids.
+  const rpc: RpcFn = (fn, args) =>
+    perf.time(`supabase ${fn} (${(args.ids as unknown[] | undefined)?.length ?? 0})`, 'fetch', async () => await supabase.rpc(fn, args));
+  return createReleaseLookup({ rpc })(ids);
 }
 
 // Sync metadata (M2).

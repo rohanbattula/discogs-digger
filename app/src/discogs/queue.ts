@@ -18,6 +18,14 @@ export class DiscogsHttpError extends Error {
   }
 }
 
+/** The request never got an answer: offline, or the connection dropped. */
+export class NetworkError extends Error {
+  constructor(readonly cause?: unknown) {
+    super('Network request failed');
+    this.name = 'NetworkError';
+  }
+}
+
 export class AbortError extends Error {
   constructor() {
     super('Aborted');
@@ -47,7 +55,10 @@ export interface QueueOptions {
   now?: () => number;
   concurrency?: number;
   maxRetries?: number;
+  /** Retries after a network failure; few, so being offline fails within seconds. */
+  maxNetworkRetries?: number;
   backoffBaseMs?: number;
+  networkBackoffMs?: number;
   /** Pause once this few calls remain in the current window. */
   lowWatermark?: number;
   windowMs?: number;
@@ -59,6 +70,8 @@ export interface RequestOptions {
   headers?: Record<string, string>;
   body?: string;
   signal?: AbortSignal;
+  /** Higher goes first among waiting jobs (default 0; background sync). Equal priorities stay in order. */
+  priority?: number;
 }
 
 interface Job {
@@ -75,6 +88,8 @@ export class DiscogsQueue {
   private readonly concurrency: number;
   private readonly maxRetries: number;
   private readonly backoffBaseMs: number;
+  private readonly maxNetworkRetries: number;
+  private readonly networkBackoffMs: number;
   private readonly lowWatermark: number;
   private readonly windowMs: number;
   private readonly random: () => number;
@@ -93,6 +108,8 @@ export class DiscogsQueue {
     this.concurrency = o.concurrency ?? 1;
     this.maxRetries = o.maxRetries ?? 5;
     this.backoffBaseMs = o.backoffBaseMs ?? 1000;
+    this.maxNetworkRetries = o.maxNetworkRetries ?? 2;
+    this.networkBackoffMs = o.networkBackoffMs ?? 500;
     this.lowWatermark = o.lowWatermark ?? 2;
     this.windowMs = o.windowMs ?? 60_000;
     this.random = o.random ?? Math.random;
@@ -119,7 +136,10 @@ export class DiscogsQueue {
         };
         signal.addEventListener('abort', job.onAbort, { once: true });
       }
-      this.pending.push(job);
+      const priority = opts.priority ?? 0;
+      const at = this.pending.findIndex((j) => (j.opts.priority ?? 0) < priority);
+      if (at < 0) this.pending.push(job);
+      else this.pending.splice(at, 0, job);
       this.pump();
     });
   }
@@ -141,16 +161,20 @@ export class DiscogsQueue {
 
   private async execute(job: Job): Promise<ResponseLike> {
     const { signal } = job.opts;
+    let networkFailures = 0;
     for (let attempt = 0; ; attempt++) {
       if (signal?.aborted) throw new AbortError();
       await this.sleep(this.pausedUntil - this.now(), signal);
 
       let res: ResponseLike | null = null;
       try {
-        res = await this.fetchFn(job.url, { ...job.opts, signal });
+        const { method, headers, body } = job.opts;
+        res = await this.fetchFn(job.url, { method, headers, body, signal });
       } catch (e) {
         if (signal?.aborted) throw new AbortError();
-        if (attempt >= this.maxRetries) throw e;
+        if (++networkFailures > this.maxNetworkRetries) throw new NetworkError(e);
+        await this.sleep(this.networkBackoffMs * 2 ** (networkFailures - 1), signal);
+        continue;
       }
 
       if (res) {

@@ -11,6 +11,9 @@ export interface SqlDb {
   withTransactionAsync(task: () => Promise<void>): Promise<void>;
 }
 
+/** kv rows keyed by seller: newest listing seen, gone count, first-sync cursor. */
+const SELLER_KV_PREFIXES = ['head:', 'gone:', 'cursor:'];
+
 /** Keeps bound parameters per statement well under SQLite's limit. */
 const CHUNK = 400;
 
@@ -132,6 +135,8 @@ export function createSqliteStore(db: SqlDb): Store {
       await db.withTransactionAsync(async () => {
         await db.runAsync('DELETE FROM listings WHERE seller = ?', [u]);
         await db.runAsync('DELETE FROM sellers WHERE username = ?', [u]);
+        // The sync's bookkeeping for this seller goes with it.
+        await db.runAsync('DELETE FROM kv WHERE key IN (?, ?, ?)', SELLER_KV_PREFIXES.map((p) => p + u.toLowerCase()));
       });
     },
 

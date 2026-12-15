@@ -15,9 +15,10 @@ interface Props {
   onRetry(): void;
 }
 
-function Action({ label, onPress, primary }: { label: string; onPress(): void; primary?: boolean }) {
+function Action({ label, onPress, primary, testID }: { label: string; onPress(): void; primary?: boolean; testID: string }) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       onPress={onPress}
       style={{
@@ -57,9 +58,9 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
 
   return (
     <View style={{ gap: spacing.sm }}>
-      <Text style={[type.secondary, { color: colors.secondary }]}>{sellerStats({ rating: seller.rating, itemCount: running ? null : seller.itemCount })}</Text>
+      <Text style={[type.secondary, { color: colors.secondary }]}>{sellerStats({ rating: seller.rating, itemCount: seller.itemCount })}</Text>
 
-      <View accessibilityLiveRegion="polite">
+      <View testID="sync-status" accessibilityLiveRegion="polite">
         <Text style={[type.rowTitle, { color: colors.text }]}>{headline}</Text>
         {running || progress.state === 'cancelled' || progress.state === 'error' ? (
           <Text style={[type.secondary, { color: colors.secondary, marginTop: 2 }]}>
@@ -79,15 +80,15 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
       ) : null}
 
       {progress.state === 'error' ? (
-        <Text style={[type.secondary, { color: colors.error }]}>{progress.error ?? "Couldn't reach Discogs."}</Text>
+        <Text style={[type.secondary, { color: colors.error }]}>{progress.error ?? "Sync didn't finish."}</Text>
       ) : null}
 
       <View style={{ flexDirection: 'row', gap: spacing.sm }}>
-        {running ? <Action label="Cancel" onPress={onCancel} /> : null}
-        {!running && progress.state === 'cancelled' ? <Action label="Resume" primary onPress={onResume} /> : null}
-        {!running && progress.state === 'error' ? <Action label="Retry" primary onPress={onRetry} /> : null}
+        {running ? <Action testID="sync-cancel" label="Cancel" onPress={onCancel} /> : null}
+        {!running && progress.state === 'cancelled' ? <Action testID="sync-resume" label="Resume" primary onPress={onResume} /> : null}
+        {!running && progress.state === 'error' ? <Action testID="sync-retry" label="Retry" primary onPress={onRetry} /> : null}
         {!running && progress.state !== 'cancelled' && progress.state !== 'error' && !firstSync ? (
-          <Action label="Full refresh" onPress={onFullRefresh} />
+          <Action testID="sync-full-refresh" label="Full refresh" onPress={onFullRefresh} />
         ) : null}
       </View>
     </View>
