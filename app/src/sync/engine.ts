@@ -295,6 +295,8 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
       r.newCount += batch.length;
       await processPage(batch, storedHere);
       progress.pagesDone++;
+      // FR-2.2: the seller's count grows with the sync, not only at the end.
+      await store.updateSeller(username, { itemCount: await store.countListings(username) });
       if (saveCursor && page < p.pages) {
         const cursor: Cursor = { next: page + 1, pages, total: r.total, newest: newestRaw };
         await store.setKv(cursorKey(username), JSON.stringify(cursor));

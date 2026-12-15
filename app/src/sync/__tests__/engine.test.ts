@@ -171,6 +171,21 @@ describe('cancel', () => {
   });
 });
 
+describe('item count', () => {
+  it('grows while the sync runs', async () => {
+    const h = harness(inventory(250));
+    await addSeller(h);
+    const seen: (number | null)[] = [];
+    const orig = h.deps.fetchPage;
+    h.deps.fetchPage = async (u, p, s) => {
+      seen.push((await h.store.getSeller('Wax_Co'))?.itemCount ?? null);
+      return orig(u, p, s);
+    };
+    await run(h);
+    expect(seen).toEqual([null, 100, 200]);
+  });
+});
+
 describe('resume', () => {
   it('continues a cancelled first sync from the next page and still finishes properly', async () => {
     const h = harness(inventory(300));
