@@ -328,7 +328,7 @@ export default function SellerScreen() {
 
   const activeCount = activeChips(filters, fx.currency).length;
   const header = seller ? (
-    <View style={{ gap: spacing.md, paddingHorizontal: spacing.xl, paddingBottom: spacing.sm }}>
+    <View style={{ gap: spacing.lg, paddingHorizontal: spacing.xl, paddingTop: spacing.xs, paddingBottom: spacing.md }}>
       <Text testID="seller-stats" numberOfLines={1} style={[type.caption, { color: colors.secondary }]}>
         {sellerHeaderLine(seller, openedAt)}
       </Text>
@@ -352,7 +352,7 @@ export default function SellerScreen() {
         </View>
       ) : null}
       {noMatch ? null : (
-        <View style={{ gap: spacing.xs }}>
+        <View style={{ gap: spacing.md }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm }}>
             <Text style={[type.secondary, { flex: 1, color: colors.secondary }]} accessibilityLiveRegion="polite">
               {results.length.toLocaleString('en-US')} {results.length === 1 ? 'record' : 'records'}
@@ -418,7 +418,7 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.xl, flexDirection: 'row', alignItems: 'center', marginBottom: bannerInset }}>
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, flexDirection: 'row', alignItems: 'center', marginBottom: bannerInset }}>
         <BackButton testID="seller-back" onPress={() => router.back()} />
         <Text
           accessibilityRole="header"
