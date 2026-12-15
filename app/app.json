@@ -49,6 +49,18 @@
       "typedRoutes": true,
       "reactCompiler": true
     },
-    "backgroundColor": "#0B0B0D"
+    "backgroundColor": "#0B0B0D",
+    "owner": "rohanbtl",
+    "extra": {
+      "eas": {
+        "projectId": "0f68aabc-ded5-4672-a7ca-358f3ef33977"
+      }
+    },
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/0f68aabc-ded5-4672-a7ca-358f3ef33977"
+    }
   }
 }
