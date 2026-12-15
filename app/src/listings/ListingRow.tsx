@@ -228,11 +228,12 @@ function ListRow(p: ListingRowProps) {
           gap: spacing.md,
           paddingHorizontal: spacing.xl,
           backgroundColor: colors.bg,
-          opacity: p.heard ? 0.5 : 1,
           borderBottomWidth: 1,
           borderBottomColor: colors.hairline,
         }}
       >
+        {/* Only the content dims: the row itself stays opaque so swipe actions never show through at rest. */}
+        <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md, opacity: p.heard ? 0.5 : 1 }}>
         <View>
           <Image
             source={l.thumb ? { uri: l.thumb } : undefined}
@@ -264,6 +265,7 @@ function ListRow(p: ListingRowProps) {
           <Text style={[type.rowTitle, { color: colors.text }]}>{prices.own}</Text>
           {prices.converted ? <Text style={[type.caption, { color: colors.tertiary }]}>{prices.converted}</Text> : null}
           <Text style={[type.caption, { color: colors.secondary }]}>{conditionLine(l)}</Text>
+        </View>
         </View>
         {p.liked ? <View style={{ position: 'absolute', top: 0, right: 0, width: 8, height: 8, backgroundColor: colors.accent }} /> : null}
       </Pressable>
