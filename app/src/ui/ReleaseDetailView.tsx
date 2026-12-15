@@ -5,6 +5,7 @@ import { FlatList, Linking, Pressable, ScrollView, Text, View, useWindowDimensio
 import { colors, layout, radii, spacing, type } from '../theme/tokens';
 import { formatConverted } from '../fx/rates';
 import { useFx } from '../fx';
+import { useMiniPlayerInset } from '../player/inset';
 import type { Listing } from '../model/types';
 import { InlineError } from './InlineError';
 import { conditionText, type ReleaseDetail } from './release';
@@ -20,8 +21,12 @@ interface Props {
   /** Copies at the user's other sellers (FR-7.2). */
   otherListings?: Listing[];
   onBuyListing?: (listingId: number) => void;
-  /** FR-6.7; the button is hidden while this is absent. */
-  onAddToWantlist?: () => void;
+  /** FR-5.3: plays every video of the release; hidden while absent. */
+  onPlayAll?: () => void;
+  /** Buys the cheapest copy at the user's sellers (FR-6.4); hidden while absent. */
+  onBuyCheapest?: () => void;
+  /** FR-6.7; the button is hidden while this is absent. It adds or removes. */
+  onToggleWantlist?: () => void;
   wanted?: boolean;
   /**
    * 'loading' and 'error' mean `release` holds only what was already known
@@ -89,6 +94,20 @@ function Gallery({ images, status, onRetry, retrying }: { images: string[]; stat
   );
 }
 
+function ActionButton({ label, onPress, primary, testID, accessibilityLabel }: { label: string; onPress: () => void; primary?: boolean; testID: string; accessibilityLabel?: string }) {
+  return (
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      onPress={onPress}
+      style={{ minHeight: layout.minTouch, minWidth: 96, paddingHorizontal: spacing.lg, borderRadius: radii.button, alignItems: 'center', justifyContent: 'center', backgroundColor: primary ? colors.accent : colors.raised }}
+    >
+      <Text style={[type.rowTitle, { color: primary ? colors.onAccent : colors.text }]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function PlayButton({ label, onPress }: { label: string; onPress: () => void }) {
   return (
     <Pressable
@@ -102,11 +121,12 @@ function PlayButton({ label, onPress }: { label: string; onPress: () => void }) 
   );
 }
 
-export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onAddToWantlist, wanted, status = 'ready', onRetry, retrying }: Props) {
+export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBuyListing, onPlayAll, onBuyCheapest, onToggleWantlist, wanted, status = 'ready', onRetry, retrying }: Props) {
+  const miniInset = useMiniPlayerInset();
   const { currency, rates } = useFx();
   const meta = [r.label, r.catno, r.year, r.country].filter(Boolean).join(' · ');
   return (
-    <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}>
+    <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 + miniInset }}>
       <Gallery images={r.images} status={status} onRetry={onRetry} retrying={retrying} />
 
       <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.lg, gap: spacing.xs }}>
@@ -120,6 +140,12 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
             {r.formats.map((f) => (
               <Chip key={f} label={f} />
             ))}
+          </View>
+        )}
+        {(onPlayAll || onBuyCheapest) && (
+          <View style={{ flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md }}>
+            {onPlayAll && <ActionButton testID="release-play-all" label="Play all" primary onPress={onPlayAll} />}
+            {onBuyCheapest && <ActionButton testID="release-buy" label="Buy" accessibilityLabel="Buy the cheapest copy" onPress={onBuyCheapest} />}
           </View>
         )}
       </View>
@@ -212,6 +238,7 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
               </View>
               {onBuyListing && (
                 <Pressable
+                  testID={`release-buy-${l.id}`}
                   accessibilityRole="button"
                   accessibilityLabel={`Buy from ${l.seller}`}
                   onPress={() => onBuyListing(l.id)}
@@ -225,18 +252,19 @@ export function ReleaseDetailView({ release: r, onPlayVideo, otherListings, onBu
         </View>
       )}
 
-      {onAddToWantlist && (
+      {onToggleWantlist && (
         <Pressable
+          testID="release-wantlist"
           accessibilityRole="button"
-          disabled={wanted}
-          onPress={onAddToWantlist}
+          onPress={onToggleWantlist}
           style={{ marginTop: spacing.md, marginHorizontal: spacing.xl, minHeight: layout.minTouch, justifyContent: 'center' }}
         >
-          <Text style={[type.rowTitle, { color: wanted ? colors.tertiary : colors.accent }]}>{wanted ? 'In your wantlist' : 'Add to wantlist'}</Text>
+          <Text style={[type.rowTitle, { color: colors.accent }]}>{wanted ? 'Remove from wantlist' : 'Add to wantlist'}</Text>
         </Pressable>
       )}
 
       <Pressable
+        testID="release-open-discogs"
         accessibilityRole="link"
         onPress={() => void Linking.openURL(r.discogsUrl)}
         style={{ marginTop: spacing.xl, marginHorizontal: spacing.xl, minHeight: 52, justifyContent: 'center' }}

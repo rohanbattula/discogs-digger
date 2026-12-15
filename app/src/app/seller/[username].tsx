@@ -159,9 +159,9 @@ export default function SellerScreen() {
   );
   const onPressIn = useCallback(
     (l: Listing) => {
-      void queryClient.prefetchQuery(releaseQuery(client, l.releaseId));
+      void queryClient.prefetchQuery(releaseQuery(client, l.releaseId, store));
     },
-    [queryClient, client],
+    [queryClient, client, store],
   );
   const onLike = useCallback((l: Listing) => {
     const { crate: c } = latest.current;
