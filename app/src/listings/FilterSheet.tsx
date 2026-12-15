@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, Text, TextInput, View } from 'react-native';
+import { Keyboard, Modal, Pressable, Text, TextInput, View } from 'react-native';
 
 import { FilterPanel, summarizeFilters, type Facets, type FilterAction, type Filters } from '../filters';
 import { Button } from '../components/Button';
@@ -49,7 +49,9 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
         subtitle={subtitle}
       />
       {naming ? (
-        <View
+        <Pressable
+          accessible={false}
+          onPress={Keyboard.dismiss}
           style={{
             position: 'absolute',
             top: 0,
@@ -84,7 +86,7 @@ export function FilterSheet({ visible, filters, facets, dispatch, resultCount, c
               <Button variant="plain" label="Save" onPress={save} disabled={!name.trim()} />
             </View>
           </View>
-        </View>
+        </Pressable>
       ) : null}
     </Modal>
   );

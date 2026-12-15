@@ -176,6 +176,7 @@ export function FilterPanel({ filters: f, facets, dispatch, resultCount, currenc
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={{ paddingHorizontal: spacing.xl, paddingBottom: spacing.xxl }}
       >
         {facets.styles.length > 0 && (
