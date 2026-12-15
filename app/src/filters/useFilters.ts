@@ -1,4 +1,4 @@
-import { useDeferredValue, useMemo, useReducer } from 'react';
+import { useCallback, useDeferredValue, useMemo, useReducer, useRef } from 'react';
 
 import type { Listing } from '../model/types';
 import { perf } from '../perf/perf';
@@ -11,7 +11,14 @@ export function useFilteredListings(
   ctx: FilterContext,
   initial: Filters = DEFAULT_FILTERS,
 ) {
-  const [filters, dispatch] = useReducer(filterReducer, initial);
+  const [filters, rawDispatch] = useReducer(filterReducer, initial);
+  // Reset returns "Show passed" to this screen's starting value (the Settings
+  // default) rather than to off.
+  const defaultShowPassed = useRef(initial.showPassed);
+  const dispatch = useCallback<typeof rawDispatch>(
+    (a) => rawDispatch(a.type === 'reset' && a.showPassed === undefined ? { ...a, showPassed: defaultShowPassed.current } : a),
+    [],
+  );
   const prepared = useMemo(() => prepare(listings), [listings]);
   const { passedReleaseIds, lastVisitAt, rates, currency, heardReleaseIds } = ctx;
   const stableCtx = useMemo<FilterContext>(

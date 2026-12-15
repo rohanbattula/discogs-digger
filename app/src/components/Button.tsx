@@ -7,13 +7,15 @@ interface Props {
   onPress: () => void;
   variant?: 'primary' | 'plain';
   disabled?: boolean;
+  testID?: string;
 }
 
-export function Button({ label, onPress, variant = 'primary', disabled }: Props) {
+export function Button({ label, onPress, variant = 'primary', disabled, testID }: Props) {
   const primary = variant === 'primary';
   return (
     <Pressable
       accessibilityRole="button"
+      testID={testID}
       disabled={disabled}
       onPress={onPress}
       style={({ pressed }) => ({

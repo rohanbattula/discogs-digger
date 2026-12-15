@@ -89,7 +89,8 @@ export type FilterAction =
   | { type: 'setNewSinceLastVisit'; value: boolean }
   | { type: 'setHideHeard'; value: boolean }
   /** Clears every filter and keeps the sort. */
-  | { type: 'reset' }
+  /** Clears every filter; `showPassed` comes back to the screen's default (Settings). */
+  | { type: 'reset'; showPassed?: boolean }
   /** Replaces everything, e.g. when opening a saved Dig. */
   | { type: 'load'; filters: Filters };
 
@@ -132,7 +133,12 @@ export function filterReducer(state: Filters, a: FilterAction): Filters {
     case 'setHideHeard':
       return { ...state, hideHeard: a.value };
     case 'reset':
-      return { ...DEFAULT_FILTERS, sortKey: state.sortKey, sortDir: state.sortDir };
+      return {
+        ...DEFAULT_FILTERS,
+        sortKey: state.sortKey,
+        sortDir: state.sortDir,
+        showPassed: a.showPassed ?? DEFAULT_FILTERS.showPassed,
+      };
     case 'load':
       return a.filters;
   }
