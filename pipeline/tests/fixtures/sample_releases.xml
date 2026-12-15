@@ -113,7 +113,7 @@
   <labels><label name="Comp Label" catno="COMP-1" id="20"/></labels>
   <formats><format name="Vinyl" qty="1" text=""><descriptions><description>Compilation</description></descriptions></format></formats>
   <genres><genre>Rock</genre><genre>Electronic</genre></genres>
-  <styles><style>Synth-pop</style></styles>
+  <styles><style>Synth-pop</style><style>Electro</style></styles>
   <country>Italy</country>
   <released>1988-06</released>
   <master_id is_main_release="true">5008</master_id>
@@ -150,6 +150,15 @@
   <formats><format name="Vinyl" qty="1" text=""><descriptions><description>LP</description></descriptions></format></formats>
   <genres><genre>Hip Hop</genre></genres>
   <styles><style>Boom Bap</style></styles>
+  <country>US</country>
+  <released>1994</released>
+</release>
+<release id="113" status="Accepted">
+  <artists><artist><id>15</id><name>Rapper</name><anv/><join/><role/><tracks/></artist></artists>
+  <title>Bars</title>
+  <formats><format name="Vinyl" qty="1" text=""><descriptions><description>12"</description></descriptions></format></formats>
+  <genres><genre>Electronic</genre></genres>
+  <styles><style>Hard Trance</style><style>Psy-Trance</style></styles>
   <country>US</country>
   <released>1994</released>
 </release>

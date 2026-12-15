@@ -14,6 +14,14 @@ LOG_EVERY = 250_000
 MAX_LABELS = 3
 MIN_YEAR, MAX_YEAR = 1860, 2100
 
+# Releases whose styles are all in this set are left out of the catalog.
+EXCLUDED_STYLES = frozenset({
+    "Hard Trance", "Psy-Trance", "Goa Trance", "Euro Trance", "Pop Rock",
+    "Indie Rock", "Alternative Rock", "Europop", "Soundtrack", "Schlager",
+    "Darkwave", "Hardcore", "Hard House", "Gabber", "Happy Hardcore",
+    "Hardstyle", "Jumpstyle", "Speedcore", "Synth-pop", "New Wave",
+})
+
 _DISAMBIG = re.compile(r"\s+\(\d+\)$")
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]{11}$")
 _YOUTUBE_URL = re.compile(
@@ -99,6 +107,22 @@ def is_electronic_vinyl(release_el) -> bool:
     return any(f.get("name") == "Vinyl" for f in formats.findall("format"))
 
 
+def is_excluded_by_style(release_el) -> bool:
+    """True when the release has styles and every one is in EXCLUDED_STYLES."""
+    styles_el = release_el.find("styles")
+    if styles_el is None:
+        return False
+    found = False
+    for style in styles_el.findall("style"):
+        name = (style.text or "").strip()
+        if not name:
+            continue
+        if name not in EXCLUDED_STYLES:
+            return False
+        found = True
+    return found
+
+
 def extract(release_el, styles: StyleMap) -> Release:
     labels = []
     labels_el = release_el.find("labels")
@@ -156,7 +180,7 @@ def iter_releases(
     context = etree.iterparse(stream, events=("end",), tag="release", huge_tree=True)
     for _, elem in context:
         stats.parsed += 1
-        if is_electronic_vinyl(elem):
+        if is_electronic_vinyl(elem) and not is_excluded_by_style(elem):
             row = extract(elem, styles)
             stats.kept += 1
             stats.max_id = max(stats.max_id, row.id)
