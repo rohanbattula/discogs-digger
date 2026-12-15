@@ -38,6 +38,9 @@ const PARAMS = {
   rel: false,
 } as const;
 /**
+ * Runs in the player page. It carries out play, pause and mute from the app,
+ * which the hosted page ignores (see the message listener).
+ *
  * Some WebKit setups (the iOS simulator) refuse a script-driven start with
  * sound: the YouTube player stays cued with its own play button showing. A
  * muted start is allowed, and unmuting a video that is already playing keeps
@@ -46,7 +49,7 @@ const PARAMS = {
  * playVideo / loadVideoById, it starts again muted and unmutes on PLAYING.
  * Where audible starts work (a device) it does nothing.
  */
-const REFUSED_START_FALLBACK = `(function () {
+const PLAYER_PAGE_SCRIPT = `(function () {
   var wantSound = true, pending = false, listening = false, timer = null;
   // The player swaps in its own methods once ready, so wrap again whenever that happens.
   function wrap(p, name, make) {
@@ -100,16 +103,33 @@ const REFUSED_START_FALLBACK = `(function () {
       });
     }
   }
-  // Starts from the app arrive as messages, possibly before the methods above are wrapped.
+  function hasVideo(p) {
+    try {
+      var d = p.getVideoData && p.getVideoData();
+      if (d) return !!d.video_id;
+      return /[?&]v=/.test(p.getVideoUrl());
+    } catch (e) { return false; }
+  }
+  // Play, pause and mute from the app arrive as JSON messages ({eventName}),
+  // which the hosted player page doesn't understand (it only matches bare
+  // strings), so they are carried out here. A play before any video is
+  // loaded is left to loadVideoById: the player reports it as an error.
   window.addEventListener('message', function (e) {
-    if (typeof e.data === 'string' && e.data.indexOf('"playVideo"') > 0) watch();
+    if (typeof e.data !== 'string' || e.data.indexOf('"eventName"') < 0) return;
+    var name, p = window.player;
+    try { name = JSON.parse(e.data).eventName; } catch (err) { return; }
+    if (!p || typeof p.playVideo !== 'function') return;
+    if (name === 'playVideo') { if (hasVideo(p)) p.playVideo(); watch(); }
+    else if (name === 'pauseVideo') p.pauseVideo();
+    else if (name === 'muteVideo') p.mute();
+    else if (name === 'unMuteVideo') p.unMute();
   }, true);
   setInterval(function () { var p = window.player; if (p && p.getPlayerState && p.mute) patch(p); }, 100);
 })(); true;`;
 const WEB_VIEW_PROPS = {
   allowsInlineMediaPlayback: true,
   mediaPlaybackRequiresUserAction: false,
-  injectedJavaScript: REFUSED_START_FALLBACK,
+  injectedJavaScript: PLAYER_PAGE_SCRIPT,
 } as const;
 
 /**
