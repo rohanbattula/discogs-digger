@@ -21,6 +21,8 @@ export interface PlayOptions {
   shuffle?: boolean;
   /** Key of the item to start on; defaults to the first. */
   startKey?: string;
+  /** Where the queue comes from (a dig name or a seller), shown on Now Playing and Queue. */
+  source?: string;
 }
 
 export interface VideoFrame {
@@ -48,6 +50,14 @@ export interface PlayerActions {
   remove(key: string): void;
   setShuffle(on: boolean): void;
   setSkim(on: boolean): void;
+  /** Repeat the whole queue when it ends. */
+  setRepeat(on: boolean): void;
+  /** Drops every queued item of one release (Pass); moves on if it is playing. */
+  removeRelease(releaseId: number): void;
+  /** Drops every queued item of one listing (Queue's remove on a record). */
+  removeListing(listingId: number): void;
+  /** Moves an up-next record: indexes count records after the current one. */
+  moveRecord(from: number, to: number): void;
   setVideoMode(on: boolean): void;
   /** Where the live video sits on screen (window coordinates), or null to hide it. */
   setVideoFrame(frame: VideoFrame | null): void;
@@ -76,6 +86,10 @@ export const PlayerActionsContext = createContext<PlayerActions>({
   remove: missing,
   setShuffle: missing,
   setSkim: missing,
+  setRepeat: missing,
+  removeRelease: missing,
+  removeListing: missing,
+  moveRecord: missing,
   setVideoMode: missing,
   setVideoFrame: missing,
   stop: missing,
@@ -115,10 +129,21 @@ export const usePlayerState = () => useContext(PlayerStateContext);
 export const usePlayerActions = () => useContext(PlayerActionsContext);
 export const useTriage = () => useContext(TriageContext);
 
+/** Changes only when the playing listing does, so rows that highlight it don't re-render on play/pause. */
+export const CurrentListingIdContext = createContext<number | null>(null);
+/** Changes only when the playing track does. */
+export const CurrentKeyContext = createContext<string | null>(null);
+/** True while the queue has a current item (the mini-player is due). */
+export const HasCurrentContext = createContext(false);
+/** YouTube id of the next video once its player has it buffered, else null. */
+export const PreloadedContext = createContext<string | null>(null);
+
 /**
- * The listing that is playing, for rows that highlight it. Screens should use
- * this rather than usePlayerState so they re-render only when the track's
- * listing changes, not on every play/pause/loading flip (NFR-4, NFR-7).
- * Wave 3 contract: the player worker may back this with its own context.
+ * The listing that is playing, for rows that highlight it. Screens use this
+ * rather than usePlayerState so they re-render only when the track's listing
+ * changes, not on every play/pause/loading flip (NFR-4, NFR-7).
  */
-export const useCurrentListingId = (): number | null => usePlayerState().current?.listingId ?? null;
+export const useCurrentListingId = (): number | null => useContext(CurrentListingIdContext);
+export const useCurrentKey = (): string | null => useContext(CurrentKeyContext);
+export const useHasCurrent = (): boolean => useContext(HasCurrentContext);
+export const usePreloadedVideoId = (): string | null => useContext(PreloadedContext);

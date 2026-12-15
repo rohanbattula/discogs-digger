@@ -2,18 +2,21 @@ import type { Store } from '../db/store';
 import type { ListingStatus } from '../model/types';
 import type { PlayerEvents, TriageHandlers } from '../player/contexts';
 
-type TriageStore = Pick<Store, 'getListings' | 'addToCrate' | 'removeFromCrate' | 'addPassed' | 'addHeard' | 'setNoAudio'>;
+type TriageStore = Pick<
+  Store,
+  'getListings' | 'addToCrate' | 'removeFromCrate' | 'addPassed' | 'removePassed' | 'addHeard' | 'setNoAudio'
+>;
 
 export interface TriageDeps {
   store: TriageStore;
   /** Listing ids in the Crate. Owned by the caller, who keeps it in step with the store. */
   liked: Set<number>;
-  /** Lazy status check (DECISIONS, Seller refresh step 3). */
-  checkStatus(listingId: number): Promise<ListingStatus>;
+  /** Lazy status check (DECISIONS, Seller refresh step 3); null when none is due. */
+  checkStatus(listingId: number): Promise<ListingStatus | null>;
   openBuy(listingId: number): void;
   /** Skip past the release if it is the one playing. */
   skipRelease(releaseId: number): void;
-  toast(text: string): void;
+  toast(text: string, action?: { label: string; onPress: () => void }): void;
   haptic(): void;
   now?: () => Date;
 }
@@ -56,12 +59,13 @@ export function createTriage(deps: TriageDeps): TriageHandlers {
     pass(releaseId) {
       deps.haptic();
       void deps.store.addPassed(releaseId, now().toISOString());
+      deps.toast('Passed', { label: 'Undo', onPress: () => void deps.store.removePassed(releaseId) });
       deps.skipRelease(releaseId);
     },
 
     buy(listingId) {
       void (async () => {
-        let status: ListingStatus = 'unknown';
+        let status: ListingStatus | null = null;
         try {
           status = await deps.checkStatus(listingId);
         } catch {

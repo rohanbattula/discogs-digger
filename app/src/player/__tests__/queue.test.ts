@@ -3,6 +3,7 @@ import {
   formatTime,
   listingToQueueItems,
   listingsToQueue,
+  moveRecord,
   nextIndex,
   nextReleaseIndex,
   previousAction,
@@ -129,5 +130,13 @@ describe('helpers', () => {
     expect(formatTime(187.9)).toBe('3:07');
     expect(formatTime(-4)).toBe('0:00');
     expect(formatTime(NaN)).toBe('0:00');
+  });
+});
+
+describe('moveRecord', () => {
+  it('reorders whole records after the current one', () => {
+    const items = listingsToQueue([listing(1, ['a1', 'a2']), listing(2, ['b1']), listing(3, ['c1', 'c2'])]);
+    expect(moveRecord(items, 0, 1, 0).map((i) => i.key)).toEqual(['1:a1', '1:a2', '3:c1', '3:c2', '2:b1']);
+    expect(moveRecord(items, 0, 0, 5)).toBe(items);
   });
 });

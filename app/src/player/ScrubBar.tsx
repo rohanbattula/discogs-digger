@@ -7,9 +7,9 @@ import { formatTime } from './queue';
 import { usePlaybackPosition } from './usePlaybackPosition';
 
 /** Scrub bar; polls the player about twice a second while mounted. */
-export function ScrubBar({ trackLabel }: { trackLabel?: string }) {
+export function ScrubBar({ trackLabel, enabled = true }: { trackLabel?: string; enabled?: boolean }) {
   const { seek } = usePlayerActions();
-  const { position, duration } = usePlaybackPosition(500);
+  const { position, duration } = usePlaybackPosition(500, enabled);
   const [width, setWidth] = useState(0);
   const [drag, setDrag] = useState<number | null>(null);
   const state = useRef({ width: 0, duration: 0 });
@@ -46,6 +46,7 @@ export function ScrubBar({ trackLabel }: { trackLabel?: string }) {
         onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
         accessibilityRole="adjustable"
         accessibilityLabel="Seek within track"
+        testID="scrub-bar"
         style={styles.hit}
       >
         <View style={styles.track} pointerEvents="none">
