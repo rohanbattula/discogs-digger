@@ -6,6 +6,7 @@ import {
   activeChips,
   deserializeFilters,
   filterReducer,
+  filtersNeedRelease,
   serializeFilters,
   summarizeFilters,
   type Filters,
@@ -347,5 +348,14 @@ describe('performance (FR-4.4)', () => {
     const ms = performance.now() - start;
     expect(out.length).toBeGreaterThan(0);
     expect(ms).toBeLessThan(100);
+  });
+});
+
+describe('filtersNeedRelease', () => {
+  it('is true for filters that read release details only', () => {
+    expect(filtersNeedRelease(DEFAULT_FILTERS)).toBe(false);
+    expect(filtersNeedRelease({ ...DEFAULT_FILTERS, yearMin: 2010 })).toBe(true);
+    expect(filtersNeedRelease({ ...DEFAULT_FILTERS, styles: ['Techno'] })).toBe(true);
+    expect(filtersNeedRelease({ ...DEFAULT_FILTERS, minMedia: 'VG+' })).toBe(false);
   });
 });

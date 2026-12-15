@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { memo, useRef } from 'react';
+import { memo, useEffect, useRef } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
@@ -8,7 +8,7 @@ import { formatConverted, formatPrice, type FxRates } from '../fx';
 import type { Listing } from '../model/types';
 import { colors, radii, spacing, type } from '../theme/tokens';
 import { SkeletonArtwork, SkeletonChip, SkeletonText } from '../ui/Skeleton';
-import { conditionLine, isNewSince, metaLine, styleChips } from './format';
+import { conditionLine, isNewSince, metaLine, metaParts, styleChips } from './format';
 
 /** Fixed list row height (FR-8.2). */
 export const ROW_HEIGHT = 92;
@@ -52,16 +52,37 @@ function Chips({ listing }: { listing: Listing }) {
       </View>
     );
   }
-  const chips = styleChips(listing);
+  // At most two, and each shrinks with an ellipsis, so a chip never clips at the row's edge.
+  const chips = styleChips(listing, 2);
   return (
     <View style={{ flexDirection: 'row', gap: 6, height: 20, alignItems: 'center', overflow: 'hidden' }}>
       {chips.map((s) => (
-        <View key={s} style={{ paddingHorizontal: 8, height: 18, borderRadius: radii.chip, backgroundColor: colors.raised, justifyContent: 'center' }}>
+        <View key={s} style={{ flexShrink: 1, paddingHorizontal: 8, height: 18, borderRadius: radii.chip, backgroundColor: colors.raised, justifyContent: 'center' }}>
           <Text numberOfLines={1} style={[type.tabLabel, { color: colors.secondary }]}>
             {s}
           </Text>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** "Label · cat# · year · format": the label shrinks first so the rest stays readable. */
+function Meta({ listing }: { listing: Listing }) {
+  const { label, rest } = metaParts(listing);
+  return (
+    <View accessibilityLabel={metaLine(listing)} style={{ flexDirection: 'row', overflow: 'hidden' }}>
+      {label ? (
+        <Text numberOfLines={1} style={[type.caption, { flexShrink: 1, color: colors.tertiary }]}>
+          {label}
+        </Text>
+      ) : null}
+      {rest ? (
+        <Text numberOfLines={1} style={[type.caption, { flexShrink: label ? 0 : 1, color: colors.tertiary }]}>
+          {label ? ' · ' : ''}
+          {rest}
+        </Text>
+      ) : null}
     </View>
   );
 }
@@ -114,12 +135,32 @@ function SwipeAction({
   );
 }
 
+/** The one row whose swipe actions are showing; opening another, scrolling or leaving the screen closes it. */
+let openRow: { id: number; close(): void } | null = null;
+
+export function closeOpenRow(): void {
+  openRow?.close();
+  openRow = null;
+}
+
 function ListRow(p: ListingRowProps) {
   const { listing: l } = p;
   const swipe = useRef<SwipeableMethods>(null);
   const isOpen = useRef(false);
   const prices = priceLines(l, p.currency, p.rates);
   const isNew = isNewSince(l.firstSeenAt, p.lastVisitAt);
+
+  // FlashList recycles this component for other listings: a new listing never starts open.
+  useEffect(() => {
+    isOpen.current = false;
+    swipe.current?.close();
+  }, [l.id]);
+  useEffect(
+    () => () => {
+      if (openRow?.id === l.id) openRow = null;
+    },
+    [l.id],
+  );
 
   // A reveal commits on tapping its button, then closes; it never acts on its own.
   const commit = (action: 'like' | 'pass') => {
@@ -141,11 +182,16 @@ function ListRow(p: ListingRowProps) {
       overshootRight={false}
       leftThreshold={40}
       rightThreshold={40}
+      onSwipeableWillOpen={() => {
+        if (openRow && openRow.id !== l.id) openRow.close();
+        openRow = { id: l.id, close: () => swipe.current?.close() };
+      }}
       onSwipeableOpen={() => {
         isOpen.current = true;
       }}
       onSwipeableClose={() => {
         isOpen.current = false;
+        if (openRow?.id === l.id) openRow = null;
       }}
       renderLeftActions={() => (
         <SwipeAction
@@ -210,9 +256,7 @@ function ListRow(p: ListingRowProps) {
             {l.title}
           </Text>
           {l.release ? (
-            <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary }]}>
-              {metaLine(l)}
-            </Text>
+            <Meta listing={l} />
           ) : null}
           <Chips listing={l} />
         </View>

@@ -1,12 +1,14 @@
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Alert, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
 import { ScreenShell } from '../../components/ScreenShell';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { formatCount } from '../../sellers/format';
-import { useDigs, useSellers, useSuggestedSellers } from '../../sellers/hooks';
+import { useFx } from '../../fx';
+import { DigCard } from '../../sellers/DigCard';
+import { useDigs, useHeard, usePassed, useSellers, useSuggestedSellers } from '../../sellers/hooks';
 import { HomeSellerRow } from '../../sellers/HomeSellerRow';
 import { SellerAvatar } from '../../sellers/SellerAvatar';
 import { Skeleton, SkeletonText } from '../../ui/Skeleton';
@@ -21,6 +23,13 @@ export default function Home() {
   const { sellers, loaded, removeSeller, setPinned } = useSellers();
   const suggested = useSuggestedSellers();
   const digs = useDigs();
+  const passed = usePassed();
+  const heard = useHeard();
+  const fx = useFx();
+  const digContext = useMemo(
+    () => ({ passedReleaseIds: passed.ids, heardListingIds: heard.listingIds, rates: fx.rates, currency: fx.currency }),
+    [passed.ids, heard.listingIds, fx.rates, fx.currency],
+  );
   const showPlaceholders = useDelayedFlag(150, !loaded);
   const [now] = useState(() => Date.now());
 
@@ -84,38 +93,30 @@ export default function Home() {
 
       {digs.digs.length > 0 ? (
         <View style={{ marginTop: spacing.xxl }}>
-          <Text accessibilityRole="header" style={[type.section, { color: colors.text }]}>
-            Digs
+          <Text accessibilityRole="header" style={[type.section, { color: colors.text, marginBottom: spacing.md }]}>
+            Saved Digs
           </Text>
-          {digs.digs.map((d) => (
-            <Pressable
-              key={d.id}
-              testID={`dig-${d.id}`}
-              accessibilityRole="button"
-              accessibilityLabel={`${d.name}, ${d.seller}`}
-              accessibilityHint="Long press to delete"
-              onPress={() => router.push({ pathname: '/seller/[username]', params: { username: d.seller, digId: d.id } })}
-              onLongPress={() =>
-                Alert.alert(`Delete ${d.name}?`, undefined, [
-                  { text: 'Delete', style: 'destructive', onPress: () => void digs.remove(d.id) },
-                  { text: 'Cancel', style: 'cancel' },
-                ])
-              }
-              style={{
-                minHeight: 56,
-                justifyContent: 'center',
-                borderBottomWidth: 1,
-                borderBottomColor: colors.hairline,
-              }}
-            >
-              <Text numberOfLines={1} style={[type.rowTitle, { color: colors.text }]}>
-                {d.name}
-              </Text>
-              <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
-                {d.seller}
-              </Text>
-            </Pressable>
-          ))}
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 14 }}
+            // The screen's own side padding is the shell's; the cards bleed to the edge by scrolling.
+          >
+            {digs.digs.map((d) => (
+              <DigCard
+                key={d.id}
+                dig={d}
+                context={digContext}
+                onOpen={() => router.push({ pathname: '/seller/[username]', params: { username: d.seller, digId: d.id } })}
+                onDelete={() =>
+                  Alert.alert(`Delete ${d.name}?`, undefined, [
+                    { text: 'Delete', style: 'destructive', onPress: () => void digs.remove(d.id) },
+                    { text: 'Cancel', style: 'cancel' },
+                  ])
+                }
+              />
+            ))}
+          </ScrollView>
         </View>
       ) : null}
 

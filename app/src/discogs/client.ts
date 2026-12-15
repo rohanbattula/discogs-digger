@@ -64,6 +64,8 @@ export const discogsKeys = () => ({
 export interface SellerProfile {
   username: string;
   avatarUrl: string | null;
+  /** The last part of the profile's location, e.g. "Germany". */
+  country: string | null;
   /** Seller rating, percent, when the user sells. */
   rating: number | null;
   numForSale: number | null;
@@ -72,8 +74,15 @@ export interface SellerProfile {
 interface ProfileJson {
   username: string;
   avatar_url?: string;
+  location?: string;
   seller_rating?: number | string;
   num_for_sale?: number;
+}
+
+/** "Berlin, Germany" gives "Germany"; free text that is empty gives null. */
+export function countryFromLocation(location: string | undefined | null): string | null {
+  const last = (location ?? '').split(',').pop()?.trim();
+  return last ? last : null;
 }
 
 /** GET /users/{username}. Throws DiscogsHttpError(404) for an unknown user. */
@@ -87,6 +96,7 @@ export async function getUserProfile(
   return {
     username: j.username,
     avatarUrl: j.avatar_url || null,
+    country: countryFromLocation(j.location),
     rating: Number.isFinite(rating) ? rating : null,
     numForSale: typeof j.num_for_sale === 'number' ? j.num_for_sale : null,
   };

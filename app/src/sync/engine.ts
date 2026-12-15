@@ -28,6 +28,8 @@ export interface SyncDeps {
   /** Throws when neither Supabase nor the cache can supply it. */
   loadMeta(): Promise<SyncMeta>;
   now(): number;
+  /** The seller's country from their Discogs profile, for sellers added before it was kept; null when unknown. */
+  fetchCountry?(username: string, signal: AbortSignal): Promise<string | null>;
   /** Lets the UI thread breathe between batches (NFR-10). */
   yieldToUi?(): Promise<void>;
   pageLimit?: number;
@@ -138,6 +140,15 @@ export async function runSync(deps: SyncDeps, o: SyncOptions): Promise<SyncProgr
   }
   const username = seller.username;
   const first = seller.lastSyncedAt === null;
+
+  if (seller.country === null && deps.fetchCountry) {
+    try {
+      const country = await deps.fetchCountry(username, signal);
+      if (country) await store.updateSeller(username, { country });
+    } catch {
+      // Best effort: the header just leaves the country out.
+    }
+  }
 
   // ---- release resolution (FR-3.3) -----------------------------------------
 

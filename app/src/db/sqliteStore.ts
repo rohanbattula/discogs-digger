@@ -40,6 +40,7 @@ export async function migrate(db: SqlDb): Promise<void> {
 interface SellerRow {
   username: string;
   avatar_url: string | null;
+  country: string | null;
   rating: number | null;
   item_count: number | null;
   total_listings: number | null;
@@ -54,6 +55,7 @@ interface SellerRow {
 const toSeller = (r: SellerRow): Seller => ({
   username: r.username,
   avatarUrl: r.avatar_url,
+  country: r.country,
   rating: r.rating,
   itemCount: r.item_count,
   totalListings: r.total_listings,
@@ -67,6 +69,7 @@ const toSeller = (r: SellerRow): Seller => ({
 
 const SELLER_COLUMNS: Record<keyof Omit<Seller, 'username'>, string> = {
   avatarUrl: 'avatar_url',
+  country: 'country',
   rating: 'rating',
   itemCount: 'item_count',
   totalListings: 'total_listings',
@@ -90,6 +93,7 @@ const sellerValues = (s: Seller) => [
   s.lastVisitedAt,
   s.capped ? 1 : 0,
   s.limitedFiltering ? 1 : 0,
+  s.country,
 ];
 
 const parseListing = (r: { data: string }) => JSON.parse(r.data) as Listing;
@@ -113,8 +117,8 @@ export function createSqliteStore(db: SqlDb): Store {
     async putSeller(s) {
       await db.runAsync(
         `INSERT OR REPLACE INTO sellers (username, avatar_url, rating, item_count, total_listings, pinned,
-           added_at, last_synced_at, last_visited_at, capped, limited_filtering)
-         VALUES (${marks(11)})`,
+           added_at, last_synced_at, last_visited_at, capped, limited_filtering, country)
+         VALUES (${marks(12)})`,
         sellerValues(s),
       );
     },
