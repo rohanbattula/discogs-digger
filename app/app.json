@@ -9,6 +9,7 @@
     "userInterfaceStyle": "dark",
     "ios": {
       "bundleIdentifier": "dev.digger.app",
+      "backgroundColor": "#0B0B0D",
       "supportsTablet": false
     },
     "android": {
@@ -33,7 +34,11 @@
         {
           "backgroundColor": "#0B0B0D",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#0B0B0D",
+            "image": "./assets/images/splash-icon.png"
+          }
         }
       ],
       "expo-font",

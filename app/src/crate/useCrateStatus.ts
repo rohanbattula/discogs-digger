@@ -12,6 +12,8 @@ export interface CrateStatus {
   found: ReadonlyMap<number, ListingStatus>;
   /** How many checks failed and are waiting for a retry (NFR-14). */
   failed: number;
+  /** True from the first check until the last one settles. */
+  checking: boolean;
   /** Checks the failed ones again. */
   retry(): void;
 }
@@ -27,6 +29,7 @@ export function useCrateStatus(items: CrateItem[], active: boolean): CrateStatus
   const [found, setFound] = useState<ReadonlyMap<number, ListingStatus>>(new Map());
   const [failedIds, setFailedIds] = useState<ReadonlySet<number>>(new Set());
   const [attempt, setAttempt] = useState(0);
+  const [checking, setChecking] = useState(false);
   const [checked] = useState(() => new Set<number>());
   const key = useMemo(
     () =>
@@ -42,6 +45,7 @@ export function useCrateStatus(items: CrateItem[], active: boolean): CrateStatus
     const ids = key.split(',').map(Number).filter((id) => !checked.has(id));
     if (ids.length === 0) return;
     const ac = new AbortController();
+    queueMicrotask(() => !ac.signal.aborted && setChecking(true));
     void runStatusChecks({
       ids,
       signal: ac.signal,
@@ -60,10 +64,12 @@ export function useCrateStatus(items: CrateItem[], active: boolean): CrateStatus
         if (status !== 'unknown') setFound((prev) => new Map(prev).set(id, status));
       },
       onError: (id) => setFailedIds((prev) => new Set(prev).add(id)),
+    }).finally(() => {
+      if (!ac.signal.aborted) setChecking(false);
     });
     return () => ac.abort();
   }, [active, key, store, client, checked, attempt]);
 
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { found, failed: failedIds.size, retry };
+  return { found, failed: failedIds.size, checking, retry };
 }

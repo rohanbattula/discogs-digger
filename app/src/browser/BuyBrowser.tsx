@@ -41,6 +41,11 @@ const WebView = RNWebView as unknown as ComponentType<
   WebViewProps & { ref?: Ref<WebViewHandle> }
 >;
 
+function hostOf(url: string): string {
+  const m = /^https?:\/\/([^/?#]+)/i.exec(url);
+  return m ? m[1].replace(/^www\./, '') : 'discogs.com';
+}
+
 /**
  * FR-6.4/6.5: Discogs' own pages in a WebView, so the user taps Add to Cart
  * themselves. FR-6.6: the WebView is never given injected JavaScript or a
@@ -75,7 +80,7 @@ export function BuyBrowser({ url, onClose }: Props) {
       >
         <ToolButton testID="buy-close" label="Close" onPress={onClose} tint={colors.accent} />
         <Text numberOfLines={1} style={[type.caption, { flex: 1, textAlign: 'center', color: colors.secondary }]}>
-          {nav.title || 'discogs.com'}
+          {hostOf(nav.url)}
         </Text>
         <ToolButton testID="buy-reload" label="Reload" onPress={() => web.current?.reload()} />
       </View>
@@ -101,7 +106,7 @@ export function BuyBrowser({ url, onClose }: Props) {
         onPress={() => void WebBrowser.openBrowserAsync(current())}
         style={{ minHeight: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}
       >
-        <Text style={[type.secondary, { color: colors.accent }]}>Sign-in not working? Open in Safari view</Text>
+        <Text style={[type.secondary, { color: colors.accent }]}>Open in Safari view</Text>
       </Pressable>
       <View
         style={{

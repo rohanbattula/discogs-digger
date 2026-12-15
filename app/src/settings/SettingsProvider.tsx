@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
 } from 'react';
 
@@ -27,12 +28,14 @@ export function SettingsProvider({ children }: PropsWithChildren) {
   // The kv-store reads synchronously, so settings are right on the first render.
   const [settings, setSettings] = useState<Settings>(() => loadSettings(store));
 
+  // The latest value lives in a ref so two quick taps both apply and the write
+  // happens once per change, outside the state updater (which must stay pure).
+  const latest = useRef(settings);
   const update = useCallback((patch: Partial<Settings>) => {
-    setSettings((cur) => {
-      const next = { ...cur, ...patch };
-      saveSettings(store, next);
-      return next;
-    });
+    const next = { ...latest.current, ...patch };
+    latest.current = next;
+    setSettings(next);
+    saveSettings(store, next);
   }, []);
 
   const value = useMemo(() => ({ settings, update }), [settings, update]);
