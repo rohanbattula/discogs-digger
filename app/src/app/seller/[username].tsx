@@ -8,6 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth/AuthContext';
 import { Button } from '../../components/Button';
 import {
+  DEFAULT_FILTERS,
   FilterChips,
   SearchField,
   SortMenu,
@@ -17,6 +18,7 @@ import {
   type FilterContext,
 } from '../../filters';
 import { useFx } from '../../fx';
+import { useSettings } from '../../settings/SettingsProvider';
 import { FilterSheet, ToolbarButton } from '../../listings/FilterSheet';
 import { heardReleaseIdsFor } from '../../listings/format';
 import { GRID_GAP, ListingRow, ListingRowSkeleton } from '../../listings/ListingRow';
@@ -103,7 +105,12 @@ export default function SellerScreen() {
     }),
     [passed.ids, visit.lastVisit, fx.rates, fx.currency, heardReleaseIds],
   );
-  const { filters, dispatch, results, facets } = useFilteredListings(listings, ctx);
+  // Settings' "Show passed" is where the filter starts; the sheet can still change it here.
+  const { settings } = useSettings();
+  const { filters, dispatch, results, facets } = useFilteredListings(listings, ctx, {
+    ...DEFAULT_FILTERS,
+    showPassed: settings.showPassed,
+  });
 
   // Opening a saved Dig applies its filters once.
   const appliedDig = useRef<string | null>(null);

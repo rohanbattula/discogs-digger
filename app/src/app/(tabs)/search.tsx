@@ -6,6 +6,9 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { convert, formatConverted, formatPrice } from '../../fx/rates';
 import { useFx } from '../../fx';
+import { heardReleaseIdsFor } from '../../listings/format';
+import { useHeard, usePassed } from '../../sellers/hooks';
+import { useSettings } from '../../settings/SettingsProvider';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { useTriage } from '../../player';
 import { useData } from '../../sellers/SellersContext';
@@ -47,6 +50,9 @@ export default function Search() {
   const { currency, rates } = useFx();
   const triage = useTriage();
   const { index, sellerCount, loaded } = useStockIndex();
+  const { settings } = useSettings();
+  const passed = usePassed();
+  const heard = useHeard();
   const [text, setText] = useState('');
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
@@ -59,9 +65,18 @@ export default function Search() {
     return () => clearTimeout(t);
   }, [text]);
 
+  // Passed releases stay out of the results unless Settings says to show them.
+  const visibleIndex = useMemo(
+    () => (settings.showPassed ? index : index.filter((e) => !passed.ids.has(e.listing.releaseId))),
+    [index, settings.showPassed, passed.ids],
+  );
+  const heardReleases = useMemo(
+    () => heardReleaseIdsFor(visibleIndex.map((e) => e.listing), heard.listingIds),
+    [visibleIndex, heard.listingIds],
+  );
   const result = useMemo(
-    () => searchIndex(index, query, (l) => convert(l.price, l.currency, currency, rates) ?? l.price),
-    [index, query, currency, rates],
+    () => searchIndex(visibleIndex, query, (l) => convert(l.price, l.currency, currency, rates) ?? l.price),
+    [visibleIndex, query, currency, rates],
   );
 
   const saveRecent = useCallback(
@@ -83,7 +98,7 @@ export default function Search() {
           remember();
           router.push({ pathname: '/release/[id]', params: { id: String(h.releaseId) } });
         }}
-        style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center', minHeight: 56 }}
+        style={{ flexDirection: 'row', gap: spacing.md, alignItems: 'center', minHeight: 56, opacity: heardReleases.has(h.releaseId) ? 0.5 : 1 }}
       >
         <Image source={h.thumb ? { uri: h.thumb } : undefined} style={{ width: 52, height: 52, borderRadius: radii.listArt, backgroundColor: colors.raised }} contentFit="cover" />
         <View style={{ flex: 1 }}>
