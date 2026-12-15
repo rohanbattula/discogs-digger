@@ -1,18 +1,22 @@
-import { Pressable, Switch, Text, View, type ViewStyle } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Switch, Text, TextInput, View, type ViewStyle } from 'react-native';
 
 import { colors, layout, radii, spacing, type } from '../../theme/tokens';
+import type { FacetCount } from '../engine';
 
 interface PillProps {
   label: string;
   selected: boolean;
   onPress: () => void;
   count?: number;
+  testID?: string;
 }
 
 /** A selectable pill. 38pt tall with a hit slop that brings the target to 44pt. */
-export function Pill({ label, selected, onPress, count }: PillProps) {
+export function Pill({ label, selected, onPress, count, testID }: PillProps) {
   return (
     <Pressable
+      testID={testID}
       accessibilityRole="button"
       accessibilityState={{ selected }}
       hitSlop={3}
@@ -107,6 +111,80 @@ export function Segmented<T extends string | null>({
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+const fold = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '');
+
+/**
+ * Pills for a facet with many values (FR-4.1): the most common first, the
+ * rest behind "Show all", and a search box once the list outgrows the first
+ * view, so every value is reachable. Selected values stay visible.
+ */
+export function FacetPills({
+  name,
+  values,
+  selected,
+  limit,
+  onToggle,
+}: {
+  /** Used for test ids and labels, e.g. "style". */
+  name: string;
+  values: FacetCount[];
+  selected: readonly string[];
+  limit: number;
+  onToggle: (value: string) => void;
+}) {
+  const [all, setAll] = useState(false);
+  const [text, setText] = useState('');
+  const needle = fold(text.trim());
+  const searching = needle.length > 0;
+  const shown = searching
+    ? values.filter((v) => fold(v.value).includes(needle))
+    : all
+      ? values
+      : values.filter((v, i) => i < limit || selected.includes(v.value));
+  const hidden = values.length - limit;
+  return (
+    <View style={{ gap: 10 }}>
+      {hidden > 0 && (
+        <TextInput
+          testID={`filter-${name}-search`}
+          accessibilityLabel={`Search ${name}s`}
+          placeholder={`Search ${values.length} ${name}s`}
+          placeholderTextColor={colors.tertiary}
+          value={text}
+          onChangeText={setText}
+          autoCapitalize="none"
+          autoCorrect={false}
+          clearButtonMode="while-editing"
+          style={[type.body, { minHeight: layout.minTouch, paddingHorizontal: spacing.md, borderRadius: 10, backgroundColor: colors.raised, color: colors.text }]}
+        />
+      )}
+      <Wrap>
+        {shown.map((v) => (
+          <Pill
+            key={v.value}
+            testID={`filter-${name}-${v.value}`}
+            label={v.value}
+            count={v.count}
+            selected={selected.includes(v.value)}
+            onPress={() => onToggle(v.value)}
+          />
+        ))}
+        {shown.length === 0 && <Text style={[type.secondary, { color: colors.tertiary }]}>No {name} matches</Text>}
+      </Wrap>
+      {hidden > 0 && !searching && (
+        <Pressable
+          testID={`filter-${name}-show-all`}
+          accessibilityRole="button"
+          onPress={() => setAll(!all)}
+          style={{ minHeight: layout.minTouch, justifyContent: 'center' }}
+        >
+          <Text style={[type.secondary, { color: colors.accent, fontWeight: '600' }]}>{all ? 'Show fewer' : `Show all ${values.length}`}</Text>
+        </Pressable>
+      )}
     </View>
   );
 }
