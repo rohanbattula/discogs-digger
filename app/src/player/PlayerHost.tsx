@@ -1,17 +1,116 @@
-import { memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
-import YoutubeIframe, { PLAYER_STATES, type YoutubeIframeRef } from 'react-native-youtube-iframe';
+import {
+  memo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+import YoutubeIframe, {
+  PLAYER_STATES,
+  type YoutubeIframeRef,
+} from "react-native-youtube-iframe";
 
-import { colors, radii } from '../theme/tokens';
-import { usePlayerActions, usePlayerState, VideoFrameContext } from './contexts';
-import { PlayerInternalsContext } from './PlayerProvider';
-import { assignSlots, initialSlots, markFailed, markWarm, PRELOAD_NEXT_VIDEO, type SlotState } from './slots';
+import { colors, radii } from "../theme/tokens";
+import {
+  usePlayerActions,
+  usePlayerState,
+  VideoFrameContext,
+} from "./contexts";
+import { PlayerInternalsContext } from "./PlayerProvider";
+import {
+  assignSlots,
+  initialSlots,
+  markFailed,
+  markWarm,
+  PRELOAD_NEXT_VIDEO,
+  type SlotState,
+} from "./slots";
 
 /** iOS only keeps a web player running at 200x200 or larger. */
 const HIDDEN_SIZE = 200;
 
-const PARAMS = { controls: false, preventFullScreen: true, rel: false } as const;
-const WEB_VIEW_PROPS = { allowsInlineMediaPlayback: true, mediaPlaybackRequiresUserAction: false } as const;
+const PARAMS = {
+  controls: false,
+  preventFullScreen: true,
+  rel: false,
+} as const;
+/**
+ * Some WebKit setups (the iOS simulator) refuse a script-driven start with
+ * sound: the YouTube player stays cued with its own play button showing. A
+ * muted start is allowed, and unmuting a video that is already playing keeps
+ * it playing. This runs in the player page and only steps in when an audible
+ * start is refused: if the player isn't playing or buffering 1.5 s after
+ * playVideo / loadVideoById, it starts again muted and unmutes on PLAYING.
+ * Where audible starts work (a device) it does nothing.
+ */
+const REFUSED_START_FALLBACK = `(function () {
+  var wantSound = true, pending = false, listening = false, timer = null;
+  // The player swaps in its own methods once ready, so wrap again whenever that happens.
+  function wrap(p, name, make) {
+    var orig = p[name];
+    if (typeof orig !== 'function' || orig.digger) return;
+    var fn = make(orig.bind(p));
+    fn.digger = true;
+    fn.raw = orig.bind(p);
+    p[name] = fn;
+  }
+  function raw(p, name) { return p[name].raw || p[name]; }
+  var tries = 0;
+  function watch(again) {
+    if (!again) tries = 0;
+    clearTimeout(timer);
+    timer = setTimeout(function () {
+      var p = window.player, st = p.getPlayerState();
+      if (st === 1 || st === 3) return;
+      if (wantSound) { raw(p, 'mute')(); pending = true; }
+      raw(p, 'playVideo')();
+      tries++; if (tries < 6) watch(true);
+    }, 1500);
+  }
+  function patch(p) {
+    wrap(p, 'mute', function (o) { return function () { wantSound = false; pending = false; o(); }; });
+    wrap(p, 'unMute', function (o) {
+      return function () {
+        wantSound = true;
+        if (pending && p.getPlayerState() !== 1) return;
+        pending = false;
+        o();
+      };
+    });
+    wrap(p, 'loadVideoById', function (o) { return function (a) { o(a); watch(); }; });
+    wrap(p, 'pauseVideo', function (o) { return function () { clearTimeout(timer); o(); }; });
+    if (!listening) {
+      listening = true;
+      p.addEventListener('onStateChange', function (e) {
+        if (e.data === 1) clearTimeout(timer);
+        if (e.data === 1 && pending && wantSound) {
+          pending = false;
+          // Unmuting in the same breath as the first PLAYING is ignored: retry until it sticks.
+          var n = 0;
+          var unmute = function () {
+            if (!wantSound || !p.isMuted() || n++ > 8) return;
+            raw(p, 'unMute')();
+            setTimeout(unmute, 400);
+          };
+          setTimeout(unmute, 300);
+        }
+      });
+    }
+  }
+  // Starts from the app arrive as messages, possibly before the methods above are wrapped.
+  window.addEventListener('message', function (e) {
+    if (typeof e.data === 'string' && e.data.indexOf('"playVideo"') > 0) watch();
+  }, true);
+  setInterval(function () { var p = window.player; if (p && p.getPlayerState && p.mute) patch(p); }, 100);
+})(); true;`;
+const WEB_VIEW_PROPS = {
+  allowsInlineMediaPlayback: true,
+  mediaPlaybackRequiresUserAction: false,
+  injectedJavaScript: REFUSED_START_FALLBACK,
+} as const;
 
 /**
  * The YouTube players. Mount once, after the navigator, so every screen and
@@ -21,15 +120,22 @@ const WEB_VIEW_PROPS = { allowsInlineMediaPlayback: true, mediaPlaybackRequiresU
  */
 export const PlayerHost = memo(function PlayerHost() {
   const internals = useContext(PlayerInternalsContext);
-  const { current, items, index, playing, loading, videoMode } = usePlayerState();
+  const { current, items, index, playing, loading, videoMode } =
+    usePlayerState();
   const { setVideoMode } = usePlayerActions();
   const frame = useContext(VideoFrameContext);
-  const refs = [useRef<YoutubeIframeRef | null>(null), useRef<YoutubeIframeRef | null>(null)] as const;
+  const refs = [
+    useRef<YoutubeIframeRef | null>(null),
+    useRef<YoutubeIframeRef | null>(null),
+  ] as const;
 
   const curId = current?.video.id ?? null;
   const nextId = items[index + 1]?.video.id;
   // Buffer the next video only once this one is playing, so they don't compete.
-  const wantNext = !loading && playing && nextId !== undefined && nextId !== curId ? nextId : null;
+  const wantNext =
+    !loading && playing && nextId !== undefined && nextId !== curId
+      ? nextId
+      : null;
 
   const [stored, setStored] = useState<SlotState>(initialSlots);
   const slots = assignSlots(stored, curId, wantNext);
@@ -43,7 +149,8 @@ export const PlayerHost = memo(function PlayerHost() {
 
   const standby = slots.active === 0 ? 1 : 0;
   const setPreloaded = internals?.setPreloaded;
-  const preloadedId = slots.phase[standby] === 'warm' ? slots.vid[standby] : null;
+  const preloadedId =
+    slots.phase[standby] === "warm" ? slots.vid[standby] : null;
   useEffect(() => setPreloaded?.(preloadedId), [setPreloaded, preloadedId]);
 
   const onStandbyState = useCallback(
@@ -53,7 +160,8 @@ export const PlayerHost = memo(function PlayerHost() {
       void refs[slot].current
         ?.getVideoUrl()
         .then((url) => {
-          if (typeof url === 'string' && url.includes(vid)) setStored((s) => markWarm(s, slot));
+          if (typeof url === "string" && url.includes(vid))
+            setStored((s) => markWarm(s, slot));
         })
         .catch(() => {});
     },
@@ -68,13 +176,18 @@ export const PlayerHost = memo(function PlayerHost() {
     const active = slots.active === i;
     const showing = active && shown;
     const box = showing
-      ? { left: frame.x, top: frame.y, width: frame.width, height: frame.height }
+      ? {
+          left: frame.x,
+          top: frame.y,
+          width: frame.width,
+          height: frame.height,
+        }
       : { left: 0, bottom: 0, width: HIDDEN_SIZE, height: HIDDEN_SIZE };
     const vid = slots.vid[i];
     return (
       <View
         key={i}
-        pointerEvents={showing ? 'auto' : 'none'}
+        pointerEvents={showing ? "auto" : "none"}
         style={[styles.box, box, showing ? styles.shown : styles.hidden]}
       >
         <YoutubeIframe
@@ -82,10 +195,18 @@ export const PlayerHost = memo(function PlayerHost() {
           width={showing ? frame.width : HIDDEN_SIZE}
           height={showing ? frame.height : HIDDEN_SIZE}
           videoId={vid ?? undefined}
-          play={active ? playing : slots.phase[i] === 'warming'}
+          play={active ? playing : slots.phase[i] === "warming"}
           mute={!active}
-          onChangeState={active ? internals.onChangeState : (st: PLAYER_STATES) => onStandbyState(i, vid, st)}
-          onError={active ? internals.onError : () => setStored((s) => markFailed(s, i))}
+          onChangeState={
+            active
+              ? internals.onChangeState
+              : (st: PLAYER_STATES) => onStandbyState(i, vid, st)
+          }
+          onError={
+            active
+              ? internals.onError
+              : () => setStored((s) => markFailed(s, i))
+          }
           initialPlayerParams={PARAMS}
           forceAndroidAutoplay
           webViewProps={WEB_VIEW_PROPS}
@@ -112,7 +233,16 @@ export const PlayerHost = memo(function PlayerHost() {
 });
 
 const styles = StyleSheet.create({
-  box: { position: 'absolute', overflow: 'hidden', zIndex: 100, backgroundColor: '#000' },
-  shown: { borderRadius: radii.gridArt, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.hairline },
+  box: {
+    position: "absolute",
+    overflow: "hidden",
+    zIndex: 100,
+    backgroundColor: "#000",
+  },
+  shown: {
+    borderRadius: radii.gridArt,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: colors.hairline,
+  },
   hidden: { opacity: 0 },
 });

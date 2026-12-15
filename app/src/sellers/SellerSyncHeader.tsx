@@ -42,9 +42,10 @@ export function SellerSyncHeader({ seller, progress, onCancel, onResume, onFullR
 
   let headline: string | null = null;
   if (running) {
+    const label = firstSync ? 'First sync' : 'Syncing';
     headline = progress.pagesTotal
-      ? `Syncing · page ${Math.min(progress.pagesDone + 1, progress.pagesTotal)} of ${progress.pagesTotal}`
-      : 'Syncing';
+      ? `${label} · page ${Math.min(progress.pagesDone + 1, progress.pagesTotal)} of ${progress.pagesTotal}`
+      : label;
   } else if (progress.state === 'cancelled') {
     headline = `Paused at page ${progress.pagesDone}`;
   } else if (progress.state === 'error') {

@@ -1,4 +1,4 @@
-export { BannerProvider, useBanner } from './BannerProvider';
+export { BannerProvider, useBanner, useBannerInset } from './BannerProvider';
 export type { BannerSpec } from './BannerProvider';
 export { EmptyState } from './EmptyState';
 export { FullScreenError } from './FullScreenError';

@@ -144,6 +144,19 @@ export function filterReducer(state: Filters, a: FilterAction): Filters {
   }
 }
 
+/** True when a filter depends on release details (styles, year, label, country, edition, audio) a listing may not have yet. */
+export function filtersNeedRelease(f: Filters): boolean {
+  return (
+    f.styles.length > 0 ||
+    f.editions.length > 0 ||
+    f.labels.length > 0 ||
+    f.countries.length > 0 ||
+    f.hasAudio ||
+    f.yearMin !== null ||
+    f.yearMax !== null
+  );
+}
+
 /** The decade shortcut's year range, e.g. 1990 gives 1990 to 1999. */
 export function decadeRange(startYear: number): { min: number; max: number } {
   return { min: startYear, max: startYear + 9 };

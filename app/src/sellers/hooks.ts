@@ -90,6 +90,7 @@ export function useSellers() {
       const seller: Seller = {
         username: profile.username,
         avatarUrl: profile.avatarUrl,
+        country: profile.country,
         rating: profile.rating,
         itemCount: null,
         totalListings: null,
@@ -337,4 +338,13 @@ export function useEnsureReleases(): (listingIds: number[], priority?: EnsurePri
   const [caller] = useState(() => ({}));
   useEffect(() => () => filler.release(caller), [filler, caller]);
   return useCallback((listingIds, priority = 'visible') => filler.ensure(listingIds, priority, caller), [filler, caller]);
+}
+
+/** True while release lookups (catalog or Discogs) are in flight. */
+export function useLookupsBusy(): boolean {
+  const { filler } = useData();
+  return useSyncExternalStore(
+    (cb) => filler.subscribe(cb),
+    () => filler.isBusy(),
+  );
 }

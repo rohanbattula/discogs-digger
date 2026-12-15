@@ -1,4 +1,4 @@
-import { formatCount, initials, relativeTime, sellerStats, syncLabel } from '../format';
+import { formatCount, initials, relativeTime, sellerHeaderLine, sellerStats, syncLabel } from '../format';
 
 const NOW = Date.parse('2026-12-10T12:00:00Z');
 
@@ -18,5 +18,13 @@ describe('seller formatting', () => {
     expect(syncLabel({ lastSyncedAt: null }, NOW, true)).toBe('Not synced');
     expect(syncLabel({ lastSyncedAt: '2026-12-09T10:00:00Z' }, NOW, true)).toBe('Synced 26h ago · stale');
     expect(initials('northern_wax')).toBe('NO');
+  });
+});
+
+describe('sellerHeaderLine', () => {
+  it('puts the country after the rating and leaves it out when unknown', () => {
+    const base = { rating: 99.9, itemCount: 1284, lastSyncedAt: '2026-12-10T11:00:00Z' };
+    expect(sellerHeaderLine({ ...base, country: 'Germany' }, NOW)).toBe('99.9% positive · Germany · 1,284 electronic vinyl · synced 1h ago');
+    expect(sellerHeaderLine({ ...base, country: null }, NOW)).toBe('99.9% positive · 1,284 electronic vinyl · synced 1h ago');
   });
 });

@@ -105,3 +105,31 @@ describe('ReleaseFiller', () => {
     expect((await store.getListings([1])).get(1)?.release).toBeNull();
   });
 });
+
+describe('ReleaseFiller.resolveFromCatalog', () => {
+  it('fills listings the catalog knows, drops older unknown ones, leaves newer ones for Discogs', async () => {
+    const store = createMemoryStore();
+    const row = { id: 5, year: 2001, country: 'UK', labels: [{ name: 'Palette', catno: 'PAL-1' }], styles: [1], format_descriptions: ['12"'], video_ids: [], video_titles: [], master_id: null };
+    const filler = new ReleaseFiller({
+      store,
+      now: () => 0,
+      fetchRelease: async () => null,
+      getReleases: async (ids) => new Map(ids.filter((i) => i === 5).map((i) => [i, row as never])),
+      loadMeta: async () => ({ dumpDate: '2026-12-01', styleNames: new Set(['Techno']), maxReleaseId: 100, styles: new Map([[1, 'Techno']]) }),
+    });
+    const seller = (await store.listSellers())[0]?.username ?? 'x';
+    await store.upsertListings([
+      listing(1, { releaseId: 5, release: null }),
+      listing(2, { releaseId: 50, release: null }),
+      listing(3, { releaseId: 500, release: null }),
+    ]);
+    const u = (await store.getListings([1])).get(1)!.seller;
+    expect(seller).toBeDefined();
+    await filler.resolveFromCatalog(u);
+    const got = await store.getListings([1, 2, 3]);
+    expect(got.get(1)?.release?.styles).toEqual(['Techno']);
+    expect(got.has(2)).toBe(false);
+    expect(got.get(3)?.release).toBeNull();
+    expect(filler.isBusy()).toBe(false);
+  });
+});

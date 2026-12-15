@@ -39,12 +39,13 @@ export function GroupHeader({
 }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingTop: spacing.xl, paddingBottom: spacing.sm }}>
-      <Pressable accessibilityRole="button" accessibilityLabel={`Open ${seller}`} onPress={onOpen} style={{ flex: 1, minHeight: layout.minTouch, justifyContent: 'center' }}>
+      <Pressable accessibilityRole="button" accessibilityLabel={`${seller}, open seller`} onPress={onOpen} style={{ flex: 1, minHeight: layout.minTouch, justifyContent: 'center' }}>
         <Text numberOfLines={1} style={[type.section, { color: colors.text }]}>
           {seller}
         </Text>
         <Text style={[type.caption, { color: colors.secondary }]}>{summary}</Text>
       </Pressable>
+      <SmallButton label="Open" a11y={`Open ${seller}`} onPress={onOpen} />
       <SmallButton label="Play" a11y={`Play ${seller}'s records`} onPress={onPlay} />
     </View>
   );

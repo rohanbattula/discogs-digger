@@ -1,12 +1,12 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
-import { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { convert, formatConverted, formatPrice } from '../../fx/rates';
 import { useFx } from '../../fx';
-import { heardReleaseIdsFor } from '../../listings/format';
+import { heardReleaseIdsFor, metaLine } from '../../listings/format';
 import { useHeard, usePassed } from '../../sellers/hooks';
 import { useSettings } from '../../settings/SettingsProvider';
 import { useMiniPlayerInset } from '../../player';
@@ -53,7 +53,7 @@ export default function Search() {
   const insets = useSafeAreaInsets();
   const miniInset = useMiniPlayerInset();
   const { y, onScroll } = useCollapsingTitle();
-  const { store } = useData();
+  const { store, filler } = useData();
   const { currency, rates } = useFx();
   const buy = useBuy();
   const prefetch = usePrefetchRelease();
@@ -61,7 +61,18 @@ export default function Search() {
   const { settings } = useSettings();
   const passed = usePassed();
   const heard = useHeard();
+  // Listings synced before the catalog was loaded lack their label and year: fill them in from it.
+  const lacking = useMemo(() => [...new Set(index.filter((e) => !e.listing.release).map((e) => e.listing.seller))].sort().join('|'), [index]);
+  useEffect(() => {
+    for (const u of lacking.split('|')) if (u) void filler.resolveFromCatalog(u);
+  }, [lacking, filler]);
   const [text, setText] = useState('');
+  const input = useRef<React.ComponentRef<typeof TextInput>>(null);
+  // The field is uncontrolled (a controlled value drops characters typed right after focus), so set it through the ref.
+  const setField = (v: string) => {
+    input.current?.setNativeProps({ text: v });
+    setText(v);
+  };
   const [query, setQuery] = useState('');
   const [recent, setRecent] = useState<string[]>([]);
 
@@ -100,6 +111,7 @@ export default function Search() {
   const searching = text.trim().length >= MIN_QUERY;
   const showSkeleton = useDelayedFlag(150, searching && !loaded);
 
+  const detailed = (h: ReleaseHit) => h.copies.find((c) => c.release) ?? h.copies[0];
   const renderHit = ({ item: h }: { item: ReleaseHit }) => (
     <View style={{ paddingVertical: spacing.md, borderBottomWidth: 1, borderBottomColor: colors.hairline }}>
       <Pressable
@@ -120,6 +132,11 @@ export default function Search() {
           <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
             {h.artist}
           </Text>
+          {!!metaLine(detailed(h)) && (
+            <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary }]}>
+              {metaLine(detailed(h))}
+            </Text>
+          )}
           <Text style={[type.caption, { color: colors.tertiary }]}>
             {h.copies.length} at your sellers · from {formatConverted(h.copies[0].price, h.copies[0].currency, currency, rates)}
           </Text>
@@ -151,7 +168,7 @@ export default function Search() {
             </Pressable>
           </View>
           {recent.map((r) => (
-            <Pressable key={r} accessibilityRole="button" onPress={() => setText(r)} style={{ minHeight: layout.minTouch, justifyContent: 'center' }}>
+            <Pressable key={r} accessibilityRole="button" onPress={() => setField(r)} style={{ minHeight: layout.minTouch, justifyContent: 'center' }}>
               <Text style={[type.body, { color: colors.text }]}>{r}</Text>
             </Pressable>
           ))}
@@ -184,7 +201,9 @@ export default function Search() {
           <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: layout.minTouch, borderRadius: radii.button, backgroundColor: colors.raised, paddingLeft: spacing.md }}>
             <TextInput
               accessibilityLabel="Search your sellers' stock"
-              value={text}
+              ref={input}
+              // Uncontrolled: a controlled value re-renders on every key and drops characters typed right after focus.
+              defaultValue=""
               onChangeText={setText}
               onSubmitEditing={remember}
               placeholder="Artist, title, label, catalog number"
@@ -195,7 +214,7 @@ export default function Search() {
               style={[type.body, { flex: 1, color: colors.text, minHeight: layout.minTouch, padding: 0 }]}
             />
             {text.length > 0 && (
-              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setText('')} style={{ width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}>
+              <Pressable accessibilityRole="button" accessibilityLabel="Clear search" onPress={() => setField('')} style={{ width: layout.minTouch, height: layout.minTouch, alignItems: 'center', justifyContent: 'center' }}>
                 <Text style={[type.rowTitle, { color: colors.secondary }]}>×</Text>
               </Pressable>
             )}

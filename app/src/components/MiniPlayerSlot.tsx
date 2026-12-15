@@ -16,7 +16,11 @@ import { colors, layout, radii, spacing, type } from '../theme/tokens';
 function Progress() {
   const { position, duration } = usePlaybackPosition(1000);
   const pct = duration > 0 ? Math.min(1, position / duration) : 0;
-  return <View style={[styles.progress, { width: `${pct * 100}%` }]} />;
+  return (
+    <View style={styles.rail} pointerEvents="none">
+      <View style={[styles.progress, { width: `${pct * 100}%` }]} />
+    </View>
+  );
 }
 
 /**
@@ -69,10 +73,10 @@ export function MiniPlayerSlot() {
             </View>
             <View style={styles.text}>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.track}>
-                {current.video.title}
+                {current.title}
               </Text>
               <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={styles.sub}>
-                {current.artist} · {current.title}
+                {current.artist} · Track {current.trackIndex + 1} of {current.trackCount}
               </Text>
             </View>
           </Pressable>
@@ -149,11 +153,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  progress: {
+  rail: {
     position: 'absolute',
     left: 0,
+    right: 0,
     bottom: 0,
-    height: 2,
-    backgroundColor: colors.accent,
+    height: 3,
+    backgroundColor: 'rgba(255,255,255,0.18)',
   },
+  progress: { height: 3, backgroundColor: colors.accent },
 });
