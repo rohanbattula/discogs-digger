@@ -214,7 +214,8 @@ export default function SellerScreen() {
       toast.show('Nothing to play in these results');
       return;
     }
-    player.playQueue(items, { shuffle });
+    const digName = digs.digs.find((d) => d.id === appliedDig.current)?.name;
+    player.playQueue(items, { shuffle, source: digName ?? username });
   };
 
   const saveDig = (name: string) => {

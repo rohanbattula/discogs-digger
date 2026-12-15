@@ -87,7 +87,7 @@ export default function Crate() {
         toast.show('Nothing to play yet');
         return;
       }
-      actions.playQueue(queue, { shuffle: false });
+      actions.playQueue(queue, { shuffle: false, source: 'Crate' });
     },
     [store, status, actions, toast],
   );
