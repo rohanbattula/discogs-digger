@@ -8,7 +8,7 @@ from digger_pipeline.dump_source import (
 )
 from digger_pipeline.load import count_ok
 from digger_pipeline.parse import (
-    Stats, StyleMap, iter_releases, parse_year, strip_disambiguation, youtube_id,
+    EXCLUDED_STYLES, Stats, StyleMap, is_excluded_by_style, iter_releases, parse_year, strip_disambiguation, youtube_id,
 )
 
 from conftest import KEPT_IDS
@@ -25,7 +25,7 @@ def kept(sample_xml):
 def test_filter_keeps_only_electronic_vinyl(kept):
     rows, _, stats = kept
     assert sorted(rows) == KEPT_IDS
-    assert stats.parsed == 12
+    assert stats.parsed == 13
     assert stats.kept == len(KEPT_IDS)
     assert stats.max_id == 111
 
@@ -36,6 +36,35 @@ def test_dropped_cases(kept):
     assert 103 not in rows  # Rock + Vinyl
     assert 110 not in rows  # Electronic + Cassette
     assert 112 not in rows  # Hip Hop + Vinyl
+
+
+def test_all_excluded_styles_dropped(kept):
+    assert 113 not in kept[0]  # Hard Trance + Psy-Trance only
+    assert "Hard Trance" not in kept[1].new  # never reaches the style map
+
+
+def test_mixed_excluded_and_other_styles_kept(kept):
+    assert 108 in kept[0]  # Synth-pop + Electro
+
+
+def test_no_styles_kept(kept):
+    assert kept[0][111].styles == []
+
+
+@pytest.mark.parametrize("xml,excluded", [
+    ("<release><styles><style>Gabber</style></styles></release>", True),
+    ("<release><styles><style>Gabber</style><style>New Wave</style></styles></release>", True),
+    ("<release><styles><style>Gabber</style><style>Techno</style></styles></release>", False),
+    ("<release><styles/></release>", False),
+    ("<release/>", False),
+])
+def test_is_excluded_by_style(xml, excluded):
+    from lxml import etree
+    assert is_excluded_by_style(etree.fromstring(xml)) is excluded
+
+
+def test_excluded_styles_list():
+    assert len(EXCLUDED_STYLES) == 20
 
 
 def test_vinyl_as_second_format_is_kept(kept):
