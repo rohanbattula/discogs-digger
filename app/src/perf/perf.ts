@@ -14,6 +14,7 @@ export class PerfLog {
   private entries: PerfEntry[] = [];
   private listeners = new Set<() => void>();
   private nextId = 1;
+  private pending = false;
 
   constructor(private readonly now: () => number = () => globalThis.performance?.now() ?? Date.now()) {}
 
@@ -33,7 +34,21 @@ export class PerfLog {
 
   record(name: string, ms: number, kind: PerfEntry['kind'] = 'other'): void {
     this.entries = [{ id: this.nextId++, name, kind, ms }, ...this.entries].slice(0, MAX_ENTRIES);
-    this.listeners.forEach((l) => l());
+    this.notify();
+  }
+
+  /**
+   * record() can be called while a component renders (a timed useMemo), and a
+   * listener's setState then would update PerfOverlay mid-render. Deliver on a
+   * microtask instead; the entries themselves are already current.
+   */
+  private notify(): void {
+    if (this.pending) return;
+    this.pending = true;
+    queueMicrotask(() => {
+      this.pending = false;
+      this.listeners.forEach((l) => l());
+    });
   }
 
   /** Times an async call and records it, whether it resolves or throws. */
@@ -67,7 +82,7 @@ export class PerfLog {
   clear(): void {
     this.entries = [];
     this.marks.clear();
-    this.listeners.forEach((l) => l());
+    this.notify();
   }
 }
 
