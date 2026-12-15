@@ -1,9 +1,16 @@
-import { useCallback, useDeferredValue, useMemo, useReducer, useRef } from 'react';
+import { useCallback, useDeferredValue, useEffect, useMemo, useReducer, useRef } from 'react';
 
 import type { Listing } from '../model/types';
 import { perf } from '../perf/perf';
 import { applyFilters, computeFacets, prepare, type FilterContext } from './engine';
 import { DEFAULT_FILTERS, filterReducer, type Filters } from './state';
+
+function timed<T>(fn: () => T): { results: T; ms: number } {
+  const now = () => globalThis.performance?.now() ?? Date.now();
+  const start = now();
+  const results = fn();
+  return { results, ms: Math.round(now() - start) };
+}
 
 /** Filter state in a reducer, with the index and results memoized (NFR-4). */
 export function useFilteredListings(
@@ -25,12 +32,25 @@ export function useFilteredListings(
     () => ({ passedReleaseIds, lastVisitAt, rates, currency, heardReleaseIds }),
     [passedReleaseIds, lastVisitAt, rates, currency, heardReleaseIds],
   );
-  const facets = useMemo(() => computeFacets(prepared, stableCtx), [prepared, stableCtx]);
+  // Counts cover what the list can show, so a chip's count matches the results it gives: passed and heard
+  // releases are out of the tally while they are hidden.
+  const { showPassed, hideHeard } = filters;
+  const facets = useMemo(() => {
+    const visible = prepared.filter(
+      (p) =>
+        (showPassed || !stableCtx.passedReleaseIds.has(p.listing.releaseId)) &&
+        !(hideHeard && stableCtx.heardReleaseIds?.has(p.listing.releaseId)),
+    );
+    return computeFacets(visible, stableCtx);
+  }, [prepared, stableCtx, showPassed, hideHeard]);
   // Typing and tapping chips stay responsive: the results follow at lower priority (NFR-10).
   const deferredFilters = useDeferredValue(filters);
-  const results = useMemo(
-    () => perf.timeSync('Filter', 'other', () => applyFilters(prepared, deferredFilters, stableCtx)), // NFR-8.6
-    [prepared, deferredFilters, stableCtx],
-  );
+  // NFR-8.6: the timing is logged in an effect; recording it while rendering updates PerfOverlay mid-render.
+  const { results, ms } = useMemo(() => {
+    return timed(() => applyFilters(prepared, deferredFilters, stableCtx));
+  }, [prepared, deferredFilters, stableCtx]);
+  useEffect(() => {
+    perf.record('Filter', ms, 'other');
+  }, [results, ms]);
   return { filters, dispatch, results, facets, ctx: stableCtx };
 }

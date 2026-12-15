@@ -202,7 +202,7 @@ describe('resume', () => {
     h.pageCalls.length = 0;
     const res = await run(h);
     expect(h.pageCalls).toEqual([3]);
-    expect(res).toMatchObject({ state: 'done', pagesDone: 3, pagesTotal: 3 });
+    expect(res).toMatchObject({ state: 'done', pagesDone: 3, pagesTotal: 3, kept: 300 }); // the count carries on past the pause
     const s = await h.store.getSeller('Wax_Co');
     expect(s).toMatchObject({ itemCount: 300, totalListings: 300 });
     // the listings from pages 1 and 2 weren't mistaken for gone ones

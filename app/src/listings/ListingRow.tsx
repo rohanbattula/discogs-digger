@@ -1,14 +1,14 @@
 import { Image } from 'expo-image';
 import * as Haptics from 'expo-haptics';
-import { memo, useCallback, useRef } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { memo, useRef } from 'react';
+import { Alert, Pressable, Text, View } from 'react-native';
 import ReanimatedSwipeable, { type SwipeableMethods } from 'react-native-gesture-handler/ReanimatedSwipeable';
 
 import { formatConverted, formatPrice, type FxRates } from '../fx';
 import type { Listing } from '../model/types';
 import { colors, radii, spacing, type } from '../theme/tokens';
 import { SkeletonArtwork, SkeletonChip, SkeletonText } from '../ui/Skeleton';
-import { conditionLine, isNewSince, styleChips } from './format';
+import { conditionLine, isNewSince, metaLine, styleChips } from './format';
 
 /** Fixed list row height (FR-8.2). */
 export const ROW_HEIGHT = 92;
@@ -88,44 +88,46 @@ function priceLines(l: Listing, currency: string, rates: FxRates | null) {
   return { own, converted: converted && converted !== own ? converted : null };
 }
 
-function SwipeAction({ label, color, textColor, align }: { label: string; color: string; textColor: string; align: 'left' | 'right' }) {
+function SwipeAction({
+  label,
+  color,
+  textColor,
+  onPress,
+  testID,
+}: {
+  label: string;
+  color: string;
+  textColor: string;
+  onPress(): void;
+  testID: string;
+}) {
   return (
-    <View
-      style={{
-        width: 96,
-        backgroundColor: color,
-        justifyContent: 'center',
-        alignItems: align === 'left' ? 'flex-start' : 'flex-end',
-        paddingHorizontal: spacing.lg,
-      }}
+    <Pressable
+      testID={testID}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={{ width: 84, backgroundColor: color, justifyContent: 'center', alignItems: 'center' }}
     >
       <Text style={[type.rowTitle, { color: textColor }]}>{label}</Text>
-    </View>
+    </Pressable>
   );
 }
 
 function ListRow(p: ListingRowProps) {
   const { listing: l } = p;
   const swipe = useRef<SwipeableMethods>(null);
+  const isOpen = useRef(false);
   const prices = priceLines(l, p.currency, p.rates);
   const isNew = isNewSince(l.firstSeenAt, p.lastVisitAt);
 
-  const onOpen = useCallback(
-    (direction: 'left' | 'right') => {
-      // 'left' means the left actions opened, i.e. the row was swiped right.
-      if (direction === 'left') {
-        void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        p.onLike(l);
-        swipe.current?.close();
-      } else {
-        void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-        p.onPass(l);
-        swipe.current?.close();
-      }
-    },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [l, p.onLike, p.onPass],
-  );
+  // A reveal commits on tapping its button, then closes; it never acts on its own.
+  const commit = (action: 'like' | 'pass') => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+    swipe.current?.close();
+    if (action === 'like') p.onLike(l);
+    else p.onPass(l);
+  };
 
   const a11yLabel = [l.artist, l.title, prices.own, conditionLine(l), isNew ? 'new' : null, p.heard ? 'heard' : null, l.noAudio ? 'no audio' : null, p.liked ? 'in your Crate' : null]
     .filter(Boolean)
@@ -134,16 +136,29 @@ function ListRow(p: ListingRowProps) {
   return (
     <ReanimatedSwipeable
       ref={swipe}
-      friction={2}
+      friction={1}
       overshootLeft={false}
       overshootRight={false}
-      leftThreshold={72}
-      rightThreshold={72}
-      onSwipeableOpen={onOpen}
+      leftThreshold={40}
+      rightThreshold={40}
+      onSwipeableOpen={() => {
+        isOpen.current = true;
+      }}
+      onSwipeableClose={() => {
+        isOpen.current = false;
+      }}
       renderLeftActions={() => (
-        <SwipeAction label={p.liked ? 'Uncrate' : 'Crate'} color={colors.accent} textColor={colors.onAccent} align="left" />
+        <SwipeAction
+          testID={`row-crate-${l.id}`}
+          label={p.liked ? 'Uncrate' : 'Crate'}
+          color={colors.accent}
+          textColor={colors.onAccent}
+          onPress={() => commit('like')}
+        />
       )}
-      renderRightActions={() => <SwipeAction label="Pass" color={colors.raised} textColor={colors.text} align="right" />}
+      renderRightActions={() => (
+        <SwipeAction testID={`row-pass-${l.id}`} label="Pass" color="#3A3A40" textColor={colors.text} onPress={() => commit('pass')} />
+      )}
     >
       <Pressable
         testID={`listing-row-${l.id}`}
@@ -154,7 +169,11 @@ function ListRow(p: ListingRowProps) {
           { name: 'pass', label: 'Pass' },
         ]}
         onAccessibilityAction={(e) => (e.nativeEvent.actionName === 'like' ? p.onLike(l) : p.onPass(l))}
-        onPress={() => p.onPress(l)}
+        onPress={() => {
+          // Tapping an open row closes it instead of opening the release.
+          if (isOpen.current) swipe.current?.close();
+          else p.onPress(l);
+        }}
         onPressIn={() => p.onPressIn?.(l)}
         style={{
           height: ROW_HEIGHT,
@@ -190,6 +209,11 @@ function ListRow(p: ListingRowProps) {
           <Text numberOfLines={1} style={[type.rowTitle, { color: p.playing ? colors.accent : colors.text }]}>
             {l.title}
           </Text>
+          {l.release ? (
+            <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary }]}>
+              {metaLine(l)}
+            </Text>
+          ) : null}
           <Chips listing={l} />
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2, minWidth: 64 }}>
@@ -222,7 +246,11 @@ function GridCell(p: ListingRowProps) {
       onPressIn={() => p.onPressIn?.(l)}
       onLongPress={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-        p.onLike(l);
+        Alert.alert(l.title, l.artist, [
+          { text: p.liked ? 'Remove from Crate' : 'Add to Crate', onPress: () => p.onLike(l) },
+          { text: 'Pass', style: 'destructive', onPress: () => p.onPass(l) },
+          { text: 'Cancel', style: 'cancel' },
+        ]);
       }}
       style={{ width: size, height: gridCellHeight(size), marginBottom: GRID_GAP, opacity: p.heard ? 0.5 : 1 }}
     >
