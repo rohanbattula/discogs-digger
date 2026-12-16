@@ -31,5 +31,6 @@ Same style as the owner's other projects:
 - Never run scripts on Discogs pages or click anything for the user (FR-6.6).
 - No secrets in the repo. The Discogs consumer key/secret and the Supabase service key come from env config or GitHub
   secrets; only the Supabase anon key ships in the app (NFR-20).
-- Playback is foreground only, with no background-audio libraries (NFR-5).
+- Playback keeps going in the background and on the lock screen through the YouTube iframe player (P0); no audio
+  extraction and no separate audio player (NFR-5).
 - No "Discogs" in the app's name, and no Discogs logos or site design anywhere.
