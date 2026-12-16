@@ -243,14 +243,15 @@ export default function SellerScreen() {
     const head = results.slice(0, PLAY_FIRST);
     const missing = head.filter((l) => !l.release).map((l) => l.id);
     if (items.length > 0) {
-      start(items);
+      const queue = start(items);
       if (missing.length > 0) {
         // Fill in the rest of the first page in the background and add it to the queue as it resolves.
         void ensure(missing, 'play')
           .then(() => store.getListings(missing))
           .then((fresh) => {
             const extra = listingsToQueue(missing.flatMap((id) => fresh.get(id) ?? []));
-            if (extra.length > 0) player.appendQueue(extra);
+            // Only into this queue: another may have started meanwhile.
+            if (extra.length > 0) player.appendQueue(extra, queue);
           })
           .catch(() => {});
       }

@@ -27,8 +27,16 @@ export interface PlayerState {
   repeat: boolean;
   /** Where the queue came from (a dig name or seller), if the caller said. */
   source: string | null;
-  /** Bumped on each (re)start of the current item, so a repeat of the same video restarts. */
+  /**
+   * The load token: bumped whenever the current item (re)starts or changes,
+   * never reset. Anything tied to one load (a player event, a timer, a poll)
+   * carries it and is dropped once it is no longer current (`forLoad`).
+   */
   startCount: number;
+  /** Which queue this is (from playQueue), so late additions to an older one are dropped. */
+  queue: number;
+  /** The queue ran out (stopped after its last item); items added now play. */
+  atEnd: boolean;
 }
 
 export const initialPlayerState: PlayerState = {
@@ -43,6 +51,8 @@ export const initialPlayerState: PlayerState = {
   repeat: false,
   source: null,
   startCount: 0,
+  queue: 0,
+  atEnd: false,
 };
 
 export type PlayerAction =
@@ -54,9 +64,14 @@ export type PlayerAction =
       /** Start this queue with skim on (Settings: skim by default). */
       skim?: boolean;
       source?: string;
+      /** Identity of this queue (playQueue's return value). */
+      queue?: number;
       rng?: () => number;
     }
-  | { type: 'append'; items: QueueItem[] }
+  /** Adds items at the end, only if `queue` (when given) is still the one playing. */
+  | { type: 'append'; items: QueueItem[]; queue?: number }
+  /** Applies `action` only while load `load` is current. */
+  | { type: 'forLoad'; load: number; action: PlayerAction }
   | { type: 'jump'; key: string }
   | { type: 'next' }
   | { type: 'nextRelease' }
@@ -77,7 +92,27 @@ export type PlayerAction =
   | { type: 'clear' };
 
 function moveTo(s: PlayerState, index: number): PlayerState {
-  return { ...s, index, playing: true, loading: true, startCount: s.startCount + 1 };
+  return { ...s, index, playing: true, loading: true, atEnd: false, startCount: s.startCount + 1 };
+}
+
+/** Stops on `index` (nothing to play after it); a change of item is a new load. */
+function stopOn(s: PlayerState, items: QueueItem[], original: QueueItem[], index: number): PlayerState {
+  const changed = s.items[s.index]?.key !== items[index]?.key;
+  return {
+    ...s,
+    items,
+    original,
+    index,
+    playing: false,
+    loading: false,
+    atEnd: true,
+    startCount: changed ? s.startCount + 1 : s.startCount,
+  };
+}
+
+/** The queue is empty; the token moves on so nothing from before applies. */
+function emptied(s: PlayerState): PlayerState {
+  return { ...s, items: [], original: [], index: -1, playing: false, loading: false, atEnd: false, startCount: s.startCount + 1 };
 }
 
 /** Drops every item matching `drop`; the current one is replaced by what follows it. */
@@ -85,26 +120,34 @@ function dropWhere(s: PlayerState, drop: (i: QueueItem) => boolean): PlayerState
   const kept = s.items.filter((i) => !drop(i));
   if (kept.length === s.items.length) return s;
   const original = s.original.filter((i) => !drop(i));
-  if (kept.length === 0) return { ...s, items: [], original: [], index: -1, playing: false, loading: false };
+  if (kept.length === 0) return emptied(s);
   const cur = s.items[s.index];
   if (cur && !drop(cur)) return { ...s, items: kept, original, index: kept.indexOf(cur) };
   let before = 0;
   for (let i = 0; i < s.index; i++) if (!drop(s.items[i])) before++;
   // Nothing follows: stop on the last item that is left.
-  if (before >= kept.length) return { ...s, items: kept, original, index: kept.length - 1, playing: false, loading: false };
+  if (before >= kept.length) return stopOn(s, kept, original, kept.length - 1);
   return { ...s, items: kept, original, index: before, loading: s.playing, startCount: s.startCount + 1 };
 }
 
 /** The end of the queue: wrap to the start with repeat on, otherwise stop. */
 function atEnd(s: PlayerState): PlayerState {
-  return s.repeat && s.items.length > 0 ? moveTo(s, 0) : { ...s, playing: false, loading: false };
+  return s.repeat && s.items.length > 0 ? moveTo(s, 0) : { ...s, playing: false, loading: false, atEnd: true };
 }
 
 export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
   switch (a.type) {
     case 'load': {
       if (a.items.length === 0) {
-        return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, repeat: s.repeat, shuffle: a.shuffle };
+        return {
+          ...initialPlayerState,
+          videoMode: s.videoMode,
+          skim: s.skim,
+          repeat: s.repeat,
+          shuffle: a.shuffle,
+          queue: a.queue ?? s.queue + 1,
+          startCount: s.startCount + 1,
+        };
       }
       let order = a.items;
       let index = 0;
@@ -129,15 +172,22 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
         source: a.source ?? null,
         playing: true,
         loading: true,
+        atEnd: false,
+        queue: a.queue ?? s.queue + 1,
         startCount: s.startCount + 1,
       };
     }
     case 'append': {
+      if (a.queue !== undefined && a.queue !== s.queue) return s;
       const have = new Set(s.items.map((i) => i.key));
       const add = a.items.filter((i) => !have.has(i.key));
       if (s.index < 0 || add.length === 0) return s;
-      return { ...s, items: [...s.items, ...add], original: [...s.original, ...add] };
+      const grown = { ...s, items: [...s.items, ...add], original: [...s.original, ...add] };
+      // Skipped past what had arrived: carry on with the first new item.
+      return s.atEnd ? moveTo(grown, s.items.length) : grown;
     }
+    case 'forLoad':
+      return a.load === s.startCount ? playerReducer(s, a.action) : s;
     case 'jump': {
       const i = indexOfKey(s.items, a.key);
       return i < 0 ? s : moveTo(s, i);
@@ -154,16 +204,16 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       return n === null ? atEnd(s) : moveTo(s, n);
     }
     case 'restart':
-      return s.index < 0 ? s : { ...s, playing: true, startCount: s.startCount + 1 };
+      return s.index < 0 ? s : { ...s, playing: true, atEnd: false, startCount: s.startCount + 1 };
     case 'remove': {
       if (indexOfKey(s.items, a.key) < 0) return s;
       const wasCurrent = s.items[s.index]?.key === a.key;
       const r = removeItem(s.items, s.index, a.key);
       const original = s.original.filter((i) => i.key !== a.key);
-      if (r.index < 0) return { ...s, items: [], original: [], index: -1, playing: false, loading: false };
+      if (r.index < 0) return emptied(s);
       // Removing the last item while it plays leaves nothing after it.
       const ranOut = wasCurrent && r.index === s.index - 1 && s.index >= r.items.length;
-      if (ranOut) return { ...s, items: r.items, original, index: r.index, playing: false, loading: false };
+      if (ranOut) return stopOn(s, r.items, original, r.index);
       return {
         ...s,
         items: r.items,
@@ -173,9 +223,9 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
       };
     }
     case 'play':
-      return s.index < 0 ? s : { ...s, playing: true };
+      return s.index < 0 ? s : { ...s, playing: true, atEnd: false };
     case 'pause':
-      return { ...s, playing: false };
+      return { ...s, playing: false, atEnd: false };
     case 'started':
       return s.loading ? { ...s, loading: false } : s;
     case 'buffering':
@@ -201,6 +251,14 @@ export function playerReducer(s: PlayerState, a: PlayerAction): PlayerState {
     case 'moveRecord':
       return s.index < 0 ? s : { ...s, items: moveRecord(s.items, s.index, a.from, a.to) };
     case 'clear':
-      return { ...initialPlayerState, videoMode: s.videoMode, skim: s.skim, repeat: s.repeat, shuffle: s.shuffle };
+      return {
+        ...initialPlayerState,
+        videoMode: s.videoMode,
+        skim: s.skim,
+        repeat: s.repeat,
+        shuffle: s.shuffle,
+        queue: s.queue,
+        startCount: s.startCount + 1,
+      };
   }
 }

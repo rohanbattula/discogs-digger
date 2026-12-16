@@ -1,8 +1,7 @@
 # Background playback
 
-Branch `feat/background-playback`. The app is for personal use, so on this branch the owner set aside YouTube's
-embed terms, NFR-5 ("no background-audio libraries") and FR-5.7 / FR-5.10 (pause in the background; no background
-audio or lock-screen controls). Investigated 2026-12-15 with Expo SDK 58 (Expo Go 58.0.9, iOS simulator),
+Branch `feat/background-playback`. The app is for personal use, so the owner set aside YouTube's embed terms;
+background playback is now P0 (FR-5.7, FR-5.10, FR-5.11, NFR-5 in `docs/REQUIREMENTS.md`). Investigated 2026-12-15 with Expo SDK 58 (Expo Go 58.0.9, iOS simulator),
 react-native-youtube-iframe 2.4.1 and react-native-webview 14.0.1.
 
 ## Answer in short
@@ -17,6 +16,9 @@ react-native-youtube-iframe 2.4.1 and react-native-webview 14.0.1.
   the record (track, artist, release, cover). On the phone it shows Previous / Next and kept playing 10–15 minutes.
 - In-app skips that kept the same track on the phone, and a scrub bar that sought on tap but not on drag: see
   "Phone reports" below.
+- Between tracks: in front the next video is preloaded on a second player (Next takes ~70 ms instead of ~450 ms);
+  away, a load the player never answers is skipped after 5 s and an error at once. Skim keeps going when locked.
+  See "Preloading, gaps and skim".
 - The native-stream alternative (Q4) isn't needed, and it would be the fragile option.
 
 ## Q1. Why audio stopped
@@ -193,21 +195,120 @@ fill follows the finger and the seek happens on release. Checked in the simulato
 options: drags right and left seek to where they end, a tap seeks, and a vertical swipe elsewhere still closes
 the card.
 
+## Preloading, gaps and skim
+**Preloading (FR-5.9).** `PlayerHost` keeps two players. While the app is in front and something is playing, the
+second one cues and buffers the next item (playing muted, so YouTube fetches it); when the queue moves on to that
+item the two swap roles and the warm one is unmuted. If it reports neither PLAYING nor BUFFERING for that item
+within 1.5 s of being asked to play (a pause stops the clock), the swap is abandoned and the item loads on the other
+player as before. Only the playing player owns the
+lock screen: the standby one gets a `nowPlaying: null` record, drops its media-session handlers and metadata, and
+never plays itself again from the background resume. Away from the app nothing is preloaded and nothing swaps (the
+standby's muted play would compete for the media session and WebKit won't start it anyway); track changes load on
+the playing player. `PRELOAD_NEXT_VIDEO` in `slots.ts` turns it off.
+
+Measured in the simulator, from the tap to the page's `playing` / to the app's PLAYING:
+
+| | Next track | Next record |
+|---|---|---|
+| Preloading on | 60–77 ms / 332–349 ms (also after a return from the background) | 13 ms / 284 ms |
+| Preloading off | 454 ms / 600 ms | 282 ms / 367 ms |
+
+The fallback was checked by making the warm player ignore its start: the track played on the other player 1.86 s
+after the tap. In the background (80 s, a track ending on its own) there was no swap, the next track loaded on the
+playing player in 0.4 s, and the lock screen stayed with it; back in front the standby warmed the following track
+and the next swap worked.
+
+**Gaps in the background (FR-5.11).** A video that errors is skipped at once, in front or away. A video that never
+reaches PLAYING is skipped after 15 s in front. Away with "Play in background" on, it is skipped after 5 s if the
+player hasn't reported any state for it since the load began; once the player has answered (unstarted, buffering,
+cued), or for a track that already played and is buffering again, the wait stays 15 s. The wait counts from when
+loading began, so leaving or coming back mid-load keeps the time spent. The timers are React Native's, which keep
+firing in the background while the app is alive (seen in every run: RN logs every 5 s while away).
+
+Why the condition, and not a flat 5 s: after about 30 s away (home screen or locked), whenever the playing video
+stops for a track change, the simulator throttles the page: its timers stretch to 3–7 s and a playable video takes
+2–9 s to reach PLAYING. With a flat 5 s, two playable tracks in a row were skipped, and with the screen locked the
+queue ran to its end. With the condition, the same runs played every track (5.3 s and 9.2 s starts under lock), while
+a test video whose load never reached the player was skipped 5.2 s after the previous track ended and an
+unplayable one 0.2 s after that: about 6 s of silence in all.
+
+The throttling is the simulator's; whether the phone throttles the same way is on the checklist. If it does and the
+gaps get long, the next measure would be a silent looping `<audio>` element in the page during track changes while
+hidden, so the media session and audio session stay active between videos. Not built.
+
+**Skim** works with the screen locked and on the home screen without changes: the 1 s position poll and the
+advance run on React Native timers, and the seek to the start point goes to the page like any other command. Under
+lock: A1 → A2 → B1 (a 19 s video that ended before its skim time) → C1, each starting at its skim point, every
+~20 s.
+
+## Skip robustness
+The owner once couldn't skip at all, and it never reproduced, so every path that moves the queue was checked for
+races. The fix is structural: every load has a token (the reducer's `startCount`, never reused), the page tags each
+player state change and error with its video (`digger:state:<code>:<id>`), events about another video are dropped,
+and whatever is dispatched for a load goes through `forLoad`, which the reducer ignores once that load is over
+(`sequencing.ts`). The reducer stays the one place that decides the current item.
+
+The tag is the video the embed reports, and only that. From `loadVideoById` until the embed reports the new video the
+API's video data is empty (simulator: `getVideoData().video_id` went from the old id to nothing at the call), and the
+embed's events arrive in order, so an event in that gap is about the video before: it is tagged with that one, never
+with the one asked for (`playerPageScript.ts`).
+
+| Case | Real bug? | Now |
+|---|---|---|
+| ENDED of the skipped track arriving after Next / skim / lock-screen Next / stall skip | Yes: moved on twice | Dropped by video; an ENDED only counts after PLAYING in the same load |
+| Error of the skipped track arriving after a skip | Yes: removed the new track and marked it "no audio" | Dropped by video; only the video that failed is flagged |
+| Stale PLAYING of the old video | Yes, minor: cleared the spinner early, counted as played | Dropped by video |
+| Position read in flight across a skip | Yes: skim saw the old track's time and could skip the new one | Reads tied to the token, one at a time |
+| Page never answers a read (player not ready, throttled) | Yes: lock-screen Previous waited for good | Reads give up after 2 s |
+| Stall timer / skim timer of an earlier load | No (already keyed), now by token as well | `forLoad` |
+| "Skip that didn't take" retry in the page | No: it always reloads the latest requested video, and a pause or swap cancels it | An error now stops it too |
+| Rapid Next / Previous / Queue taps while loading | No: each tap applies to the item current at that moment | Simulator: three Nexts within 200 ms landed three items on, one track sounding |
+| Auto-advance (ENDED) racing a manual Next | Yes when the tap landed first (see first row) | If the ENDED lands first, the tap skips the next track: it counts as two skips, by design |
+| Preload hand-over racing a second skip | Yes (second review): the 1.5 s wait was per swap, so a skip inside it could be undone and the new track restarted on the other player | The second skip is a plain load on the player that took over and ends the wait |
+| Rows appended after Play, when another queue has started | Yes: another seller's rows were appended | Appends name their queue |
+| Queue ran out before the rest of the rows arrived | Yes: Next stopped playback for good, which looks like a failed skip | Carries on with the first row that arrives |
+| Next on the last item | Not a bug: playback stops on the last item; Play resumes it, Next does nothing more | Unchanged; there is no end-of-queue cue in the UI |
+| Every video failing | No loop: errors remove items until the queue is empty | Unchanged |
+| Every video never starting | Yes with repeat on: skipped round forever | Pauses after three in a row without a start, in any queue (three dead in a row points at the connection); a skip by the user starts the count again |
+| Play after pausing a load | Yes: the stall wait kept counting while paused and skipped at once | Fresh wait on Play |
+| Controls while loading | Not disabled, on purpose: skipping a slow track is the point | Unchanged |
+| Background script's re-play during a skip | No: a new video empties the element, which clears the pending re-play | Unchanged |
+| Returning from the background mid-skip | No: the queue only takes the player's paused state when it isn't loading | Unchanged |
+
+The sequencing tests script each race with fake timers and fail without the guards. Lock-screen buttons can't be
+pressed in the simulator; they take the same path as the in-app buttons.
+
+### Second review
+A read-only review of the branch found eight more. Each was checked against the code and, where it could be, made
+to fail in a test first.
+
+| Finding | Real bug? | Now |
+|---|---|---|
+| A late error of A after `loadVideoById(B)` was tagged with the video asked for, so it removed B | Yes: page tests got B for A's error and ENDED, and C for A's error after A → B → C | Tagged with the video the embed held (above); a late error of A no longer stops B's retry either |
+| Pause then Play before the PAUSED report arrives: the report paused again and the Play was lost | Yes: reproduced in the simulator with reports held back 400 ms | Each Play / Pause is an intent for 3 s; a report against an intent not yet answered is taken as stale. Away, a stale PLAYING after a lock-screen pause doesn't restart either |
+| Hand-over wait: per swap not per load, other players' and videos' starts counted, gave up while paused | Yes | `HandOverWatch`: only the player that took over and its video count; a skip on it ends the wait; a pause stops the clock and Play starts a full window. Simulator, with the take-over's start dropped: a second skip 1.3 s after the swap played on that player with no restart; a pause right after the swap stayed put for 10 s and Play then started it |
+| The standby player may never learn it is standby | No: the role rides on the volume prop, which alternates between the record and the standby value on every change of role, and the library posts nothing before the player is ready and posts it again then, so the embed exists. Logs show the standby page dropping the lock screen at start and after every swap | Unchanged |
+| The dead-video count survived a skip by the user, and paused without repeat | The first, yes; the pause applies to any queue on purpose | Reset on a skip by the user |
+| Starting the same video again: if YouTube reports nothing after `seekTo(0)`, a spinner, then a stall skip | Possible, not seen: in the simulator YouTube reported BUFFERING then PLAYING after the seek, but nothing promises it | A restart from PLAYING counts as started at once; from any other state the wait is as before |
+| Lock-screen Previous waits up to 2 s for the position, then could undo a Next made meanwhile | Yes | Dropped if the track changed while waiting |
+| No tests for the hand-over or for the two above | Yes | Page-script, hand-over and intent tests |
+
 ## Shipping it
 **Expo Go (now):** nothing beyond this branch. Publish with EAS Update as usual; runtime version policy is
-`sdkVersion`, so the update reaches Expo Go on SDK 58. Before merging to `main`, update NFR-5, FR-5.7 and FR-5.10 in
-`docs/REQUIREMENTS.md` and the "foreground only" rule in `CLAUDE.md`, which this branch sets aside.
+`sdkVersion`, so the update reaches Expo Go on SDK 58.
 
 **Check on the phone** (the simulator can't show these):
 1. Play, lock the phone: audio carries on, and is still playing after a few minutes and across a track change.
 2. Play, switch to another app: same.
 3. Lock screen and Control Center: play / pause, next and previous work, and the app shows the right track on return.
    Previous / Next show and keep playing for 10–15 minutes (confirmed).
-7. In the app after time in the background: Next track, Next record, Previous and a Queue row each change the
+4. In the app after time in the background: Next track, Next record, Previous and a Queue row each change the
    audible track; dragging the scrub bar seeks.
-4. A call or Siri pauses it, and it doesn't restart by itself afterwards.
-5. Settings → "Play in background" off: it pauses on the way out and resumes on return.
-6. Opening the app after a long time away shows the right track, position and play state.
+5. A call or Siri pauses it, and it doesn't restart by itself afterwards.
+6. Settings → "Play in background" off: it pauses on the way out and resumes on return.
+7. Opening the app after a long time away shows the right track, position and play state.
+8. Locked, across a few track changes: how long the silence between tracks is (the simulator throttles the page
+   after ~30 s away; see "Gaps in the background"), and that skim keeps moving.
 
 **Development build** (only if Expo Go is dropped; not built for this investigation):
 1. `UIBackgroundModes: ["audio"]` is already in `app.json` → `ios.infoPlist`.

@@ -150,3 +150,27 @@ export function formatTime(seconds: number): string {
   const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 }
+
+/** A video that hasn't started after this long is skipped (FR-5.8). */
+export const STALL_MS = 15000;
+/**
+ * FR-5.11: away with background play, a video that hasn't started and that
+ * the player hasn't answered is given less time: nothing plays meanwhile,
+ * and a silent app is soon suspended.
+ */
+export const STALL_AWAY_MS = 5000;
+
+/**
+ * How much longer a loading video gets before it is skipped. A track that
+ * played and is buffering again keeps the long wait, and so does a load the
+ * player has answered (away, a throttled page can take several seconds).
+ */
+export function stallWait(load: {
+  away: boolean;
+  started: boolean;
+  answered: boolean;
+  loadingForMs: number;
+}): number {
+  const short = load.away && !load.started && !load.answered;
+  return Math.max(0, (short ? STALL_AWAY_MS : STALL_MS) - load.loadingForMs);
+}
