@@ -116,7 +116,8 @@ export default function Settings() {
           step={5}
           onChange={(v) => update({ skimSeconds: v })}
         />
-        <Toggle testID="settings-keep-awake" label="Keep screen awake while playing" value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} last />
+        <Toggle testID="settings-keep-awake" label="Keep screen awake while playing" value={settings.keepAwake} onChange={(keepAwake) => update({ keepAwake })} />
+        <Toggle testID="settings-background-playback" label="Play in background" value={settings.backgroundPlayback} onChange={(backgroundPlayback) => update({ backgroundPlayback })} last />
       </Section>
 
       <Section title="Buying">

@@ -32,6 +32,7 @@ import {
   type TriageHandlers,
   type VideoFrame,
 } from './contexts';
+import type { PageCommand } from './backgroundScript';
 import { listingToQueueItems, previousAction, skimStartSeconds } from './queue';
 import { initialPlayerState, playerReducer } from './reducer';
 
@@ -50,6 +51,8 @@ export interface PlayerInternals {
   onError(error: string): void;
   /** The host reports which next video is buffered (null: none). */
   setPreloaded(videoId: string | null): void;
+  /** Lock screen / Control Center next and previous, from the player page. */
+  onPageCommand(command: PageCommand): void;
 }
 
 export const PlayerInternalsContext = createContext<PlayerInternals | null>(null);
@@ -66,6 +69,8 @@ interface Props {
   skimByDefault?: boolean;
   /** Settings: keep the screen awake while playing (FR-5.6). */
   keepAwake?: boolean;
+  /** Settings: keep playing when the app leaves the foreground (replaces FR-5.7's pause). */
+  backgroundPlayback?: boolean;
 }
 
 function useLatest<T>(value: T) {
@@ -88,6 +93,7 @@ export function PlayerProvider({
   skimAdvanceSeconds = 20,
   skimByDefault = false,
   keepAwake = true,
+  backgroundPlayback = false,
 }: Props) {
   const [state, dispatch] = useReducer(playerReducer, initialPlayerState);
   const [frame, setFrame] = useState<VideoFrame | null>(null);
@@ -96,6 +102,7 @@ export function PlayerProvider({
   const skimDefaultRef = useLatest(skimByDefault);
   const eventsRef = useLatest(events);
   const skimRef = useLatest({ start: skimStartPercent, advance: skimAdvanceSeconds });
+  const backgroundRef = useLatest(backgroundPlayback);
   const playerRef = useRef<YoutubeIframeRef | null>(null);
 
   const lastPosition = useRef(0);
@@ -107,6 +114,8 @@ export function PlayerProvider({
   const startedKey = useRef<string | null>(null);
   const lastVideoId = useRef<string | null>(null);
   const background = useRef<{ key: string; position: number; wasPlaying: boolean } | null>(null);
+  /** What the web player last reported. */
+  const playerState = useRef<PLAYER_STATES | null>(null);
 
   const current = state.index >= 0 ? (state.items[state.index] ?? null) : null;
 
@@ -198,11 +207,27 @@ export function PlayerProvider({
     if (unique.length > 0) Image.prefetch(unique).catch(() => {});
   }, [state.index, state.items]);
 
-  // FR-5.7: pause in the background, resume where we were.
+  /**
+   * With background play on, the player's own pauses and starts while the
+   * app is away (iOS pausing it on the way out, the lock screen) don't
+   * steer the queue; on return the queue takes the player's word.
+   */
+  const matchPlayer = useCallback(() => {
+    const s = stateRef.current;
+    const st = playerState.current;
+    if (s.playing && !s.loading && st === PLAYER_STATES.PAUSED) dispatch({ type: 'pause' });
+    else if (!s.playing && st === PLAYER_STATES.PLAYING) dispatch({ type: 'play' });
+  }, [stateRef]);
+
+  // FR-5.7: pause in the background, resume where we were (unless background play is on).
   useEffect(() => {
     const sub = AppState.addEventListener('change', (next) => {
       const s = stateRef.current;
       const cur = s.index >= 0 ? s.items[s.index] : undefined;
+      if (backgroundRef.current) {
+        if (next === 'active') matchPlayer();
+        return;
+      }
       if (next !== 'active') {
         if (background.current || !cur) return;
         background.current = { key: cur.key, position: lastPosition.current, wasPlaying: s.playing };
@@ -221,7 +246,7 @@ export function PlayerProvider({
       }
     });
     return () => sub.remove();
-  }, [getPosition, stateRef]);
+  }, [getPosition, matchPlayer, stateRef, backgroundRef]);
 
   // Skim: move on once the window has elapsed.
   useEffect(() => {
@@ -247,15 +272,31 @@ export function PlayerProvider({
     [getDuration, stateRef, skimRef],
   );
 
+  const goPrevious = useCallback(() => {
+    // From the last polled time: asking the web player first made a tap wait on it.
+    const r = previousAction(stateRef.current.index, lastPosition.current);
+    if (r.type === 'restart') {
+      playerRef.current?.seekTo(0, true);
+      lastPosition.current = 0;
+      lastSeek.current = { to: 0, at: Date.now() };
+      skimBase.current = 0;
+      dispatch({ type: 'play' });
+    } else dispatch({ type: 'goto', index: r.index });
+  }, [stateRef]);
+
   const internals = useMemo<PlayerInternals>(
     () => ({
       playerRef,
       onChangeState(event) {
         const s = stateRef.current;
         const cur = s.index >= 0 ? s.items[s.index] : undefined;
+        playerState.current = event;
+        const awayPlaying = backgroundRef.current && AppState.currentState !== 'active';
         switch (event) {
           case PLAYER_STATES.PLAYING:
             dispatch({ type: 'started' });
+            // Started from the lock screen or Control Center.
+            if (awayPlaying && !s.playing) dispatch({ type: 'play' });
             if (cur && startedKey.current !== cur.key) {
               startedKey.current = cur.key;
               perf.measure('Tap to audio', TAP_MARK);
@@ -265,7 +306,8 @@ export function PlayerProvider({
             break;
           case PLAYER_STATES.PAUSED:
             // Paused from inside the video (or by iOS) while we meant to play.
-            if (s.playing && !s.loading && !background.current) dispatch({ type: 'pause' });
+            // Away with background play on, the page plays it again (backgroundScript).
+            if (s.playing && !s.loading && !background.current && !awayPlaying) dispatch({ type: 'pause' });
             break;
           case PLAYER_STATES.BUFFERING:
             dispatch({ type: 'buffering' });
@@ -278,6 +320,14 @@ export function PlayerProvider({
         }
       },
       setPreloaded,
+      onPageCommand(command) {
+        // From the lock screen or Control Center (backgroundScript).
+        if (command === 'play' || command === 'pause') {
+          if (stateRef.current.index >= 0) dispatch({ type: command });
+        } else if (command === 'next') dispatch({ type: 'next' });
+        // The time is only polled while the app is in front: read it first.
+        else void getPosition().finally(goPrevious);
+      },
       onError() {
         const s = stateRef.current;
         const cur = s.index >= 0 ? s.items[s.index] : undefined;
@@ -288,7 +338,7 @@ export function PlayerProvider({
         dispatch({ type: 'remove', key: cur.key });
       },
     }),
-    [applySkim, eventsRef, stateRef],
+    [applySkim, eventsRef, stateRef, backgroundRef, getPosition, goPrevious],
   );
 
   const actions = useMemo<PlayerActions>(() => {
@@ -324,15 +374,7 @@ export function PlayerProvider({
       },
       previous: () => {
         buzz();
-        // From the last polled time: asking the web player first made a tap wait on it.
-        const r = previousAction(stateRef.current.index, lastPosition.current);
-        if (r.type === 'restart') {
-          playerRef.current?.seekTo(0, true);
-          lastPosition.current = 0;
-          lastSeek.current = { to: 0, at: Date.now() };
-          skimBase.current = 0;
-          dispatch({ type: 'play' });
-        } else dispatch({ type: 'goto', index: r.index });
+        goPrevious();
       },
       seek: (seconds) => {
         playerRef.current?.seekTo(seconds, true);
@@ -360,7 +402,7 @@ export function PlayerProvider({
       getPosition,
       getDuration,
     };
-  }, [getDuration, getPosition, stateRef, skimDefaultRef]);
+  }, [getDuration, getPosition, goPrevious, stateRef, skimDefaultRef]);
 
   const value = useMemo<PlayerContextState>(
     () => ({ ...state, current, skimStartPercent, skimAdvanceSeconds }),

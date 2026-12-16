@@ -27,6 +27,7 @@ describe('parseSettings', () => {
       perfOverlay: false,
       skimByDefault: false,
       keepAwake: true,
+      backgroundPlayback: true,
       openListingsIn: 'builtin',
     });
   });
@@ -38,6 +39,7 @@ describe('parseSettings', () => {
       perfOverlay: true,
       skimByDefault: true,
       keepAwake: false,
+      backgroundPlayback: false,
       openListingsIn: 'safari',
     };
     expect(parseSettings(JSON.stringify(stored))).toEqual(stored);
