@@ -32,6 +32,7 @@ import { parsePlayerEvent, type PlayerEvent } from "./sequencing";
 import {
   abandonSwap,
   assignSlots,
+  HandOverWatch,
   initialSlots,
   markFailed,
   markWarm,
@@ -42,8 +43,6 @@ import { useAppActive } from "./useAppActive";
 
 /** iOS only keeps a web player running at 200x200 or larger. */
 const HIDDEN_SIZE = 200;
-/** A player that takes over must be playing or buffering by then, or the other one loads the video. */
-const HANDOVER_MS = 1500;
 
 const PARAMS = {
   controls: false,
@@ -100,39 +99,27 @@ export const PlayerHost = memo(function PlayerHost() {
   );
   if (slots !== stored) setStored(slots);
 
-  // The player that took over must start within HANDOVER_MS; if not, the
-  // other one loads the video, so a skip never hangs.
-  const handedOver = useRef(true);
+  // The player that took over must start its video in time; if not, the
+  // other one loads it, so a skip never hangs (HandOverWatch).
   const abandoning = useRef(false);
-  const lastActive = useRef(slots.active);
-  useEffect(() => {
-    if (lastActive.current === slots.active) return;
-    lastActive.current = slots.active;
-    if (abandoning.current) {
-      abandoning.current = false;
-      return;
-    }
-    handedOver.current = false;
-    const id = setTimeout(() => {
-      if (handedOver.current) return;
-      abandoning.current = true;
-      setStored((s) => abandonSwap(s));
-    }, HANDOVER_MS);
-    return () => clearTimeout(id);
-  }, [slots.active]);
-  const onPlayerEvent = internals?.onPlayerEvent;
-  const onActiveEvent = useCallback(
-    (ev: PlayerEvent) => {
-      if (
-        ev.type === "state" &&
-        (ev.state === PLAYER_STATES.PLAYING ||
-          ev.state === PLAYER_STATES.BUFFERING)
-      )
-        handedOver.current = true;
-      onPlayerEvent?.(ev);
-    },
-    [onPlayerEvent],
+  const [handOver] = useState(
+    () =>
+      new HandOverWatch(
+        () => {
+          abandoning.current = true;
+          setStored((s) => abandonSwap(s));
+        },
+      ),
   );
+  useEffect(() => handOver.setPlaying(playing), [playing, handOver]);
+  const lastSlots = useRef(slots);
+  useEffect(() => {
+    handOver.update(lastSlots.current, slots, abandoning.current);
+    lastSlots.current = slots;
+    abandoning.current = false;
+  }, [slots, handOver]);
+  useEffect(() => () => handOver.stop(), [handOver]);
+  const onPlayerEvent = internals?.onPlayerEvent;
 
   const playerRef = internals?.playerRef;
   useLayoutEffect(() => {
@@ -190,8 +177,15 @@ export const PlayerHost = memo(function PlayerHost() {
       const ev = parsePlayerEvent(d);
       if (!ev) {
         if (active) onPageMessage(d);
-      } else if (active) onActiveEvent(ev);
-      else onStandbyEvent(i, vid, ev);
+      } else if (active) {
+        if (
+          ev.type === "state" &&
+          (ev.state === PLAYER_STATES.PLAYING ||
+            ev.state === PLAYER_STATES.BUFFERING)
+        )
+          handOver.started(i, ev.videoId);
+        onPlayerEvent?.(ev);
+      } else onStandbyEvent(i, vid, ev);
     };
     return (
       <View
