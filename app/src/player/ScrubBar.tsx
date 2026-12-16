@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { PanResponder, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
+import { GestureDetector, useExclusiveGestures, usePanGesture, useTapGesture } from 'react-native-gesture-handler';
 
 import { colors, spacing, type } from '../theme/tokens';
 import { useCurrentKey, usePlayerActions } from './contexts';
@@ -34,50 +35,53 @@ export function ScrubBar({ trackLabel, enabled = true }: { trackLabel?: string; 
   useEffect(() => {
     keyRef.current = key;
   });
-  // Where the finger went down; moves are measured from it (locationX shifts mid-drag).
-  const startX = useRef(0);
-  // Handlers run on touch, not during render; they read refs only then.
-  // eslint-disable-next-line react-hooks/refs
-  const [pan] = useState(() =>
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderTerminationRequest: () => false,
-      onPanResponderGrant: (e) => {
-        startX.current = e.nativeEvent.locationX;
-        setDrag(at(startX.current));
-      },
-      onPanResponderMove: (_e, g) => setDrag(at(startX.current + g.dx)),
-      onPanResponderRelease: (_e, g) => {
-        const f = at(startX.current + g.dx);
-        setDrag(null);
-        const d = state.current.duration;
-        if (d > 0) {
-          setHeld({ key: keyRef.current, to: f * d, at: Date.now() });
-          seek(f * d);
-        }
-      },
-      onPanResponderTerminate: () => setDrag(null),
-    }),
-  );
+  const commit = (f: number) => {
+    setDrag(null);
+    const d = state.current.duration;
+    if (d > 0) {
+      setHeld({ key: keyRef.current, to: f * d, at: Date.now() });
+      seek(f * d);
+    }
+  };
+  // Native gestures, not a PanResponder: Now Playing's swipe-down (the native
+  // stack's full-screen pan) starts after ~10 pt in any direction and cancels
+  // JS touches, so a responder lost every drag. This pan claims the touch
+  // after 1 pt, which makes the screen's pan fail instead. The thumb follows
+  // the finger and the seek happens on release; a tap seeks straight away.
+  const scrub = usePanGesture({
+    runOnJS: true,
+    minDistance: 1,
+    onActivate: (e) => setDrag(at(e.x)),
+    onUpdate: (e) => setDrag(at(e.x)),
+    onFinalize: (e) => {
+      if (e.canceled) setDrag(null);
+      else commit(at(e.x));
+    },
+  });
+  const tap = useTapGesture({
+    runOnJS: true,
+    onActivate: (e) => commit(at(e.x)),
+  });
+  const gesture = useExclusiveGestures(scrub, tap);
 
   const shown = drag !== null ? drag * duration : held && held.key === key ? held.to : position;
   const frac = drag ?? (duration > 0 ? Math.min(1, shown / duration) : 0);
 
   return (
     <View>
-      <View
-        {...pan.panHandlers}
-        onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
-        accessibilityRole="adjustable"
-        accessibilityLabel="Seek within track"
-        testID="scrub-bar"
-        style={styles.hit}
-      >
-        <View style={styles.track} pointerEvents="none">
-          <View style={[styles.fill, { width: `${frac * 100}%` }]} />
+      <GestureDetector gesture={gesture}>
+        <View
+          onLayout={(e) => setWidth(e.nativeEvent.layout.width)}
+          accessibilityRole="adjustable"
+          accessibilityLabel="Seek within track"
+          testID="scrub-bar"
+          style={styles.hit}
+        >
+          <View style={styles.track} pointerEvents="none">
+            <View style={[styles.fill, { width: `${frac * 100}%` }]} />
+          </View>
         </View>
-      </View>
+      </GestureDetector>
       <View style={styles.times}>
         <Text style={styles.time}>{formatTime(shown)}</Text>
         {trackLabel ? <Text style={styles.time}>{trackLabel}</Text> : null}
