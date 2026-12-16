@@ -12,9 +12,11 @@ react-native-youtube-iframe 2.4.1 and react-native-webview 14.0.1.
 - Audio stopped for three separate reasons, and each needs its own fix (Q1).
 - A development build needs exactly one extra thing, `UIBackgroundModes: ["audio"]`, which is now in `app.json`. Expo
   Go already has it.
-- Lock screen / Control Center: WebKit publishes the video as Now Playing on its own. Next / previous are wired to the
-  queue. The simulator shows the Now Playing card but no transport buttons, so the buttons still need a check on a
-  phone.
+- Lock screen / Control Center: WebKit publishes the video as Now Playing. Once playback starts the script owns the
+  media session: previous / play-pause / next go to the queue, YouTube's 10 s skips are removed, and the card shows
+  the record (track, artist, release, cover). On the phone it shows Previous / Next and kept playing 10–15 minutes.
+- In-app skips that kept the same track on the phone, and a scrub bar that sought on tap but not on drag: see
+  "Phone reports" below.
 - The native-stream alternative (Q4) isn't needed, and it would be the fragile option.
 
 ## Q1. Why audio stopped
@@ -134,26 +136,62 @@ the problem:
 Keep it as the fallback if WebKit or YouTube closes the iframe route.
 
 ## Q5. Lock screen and Control Center
-- **Now Playing:** WebKit publishes the playing element to `MPNowPlayingInfoCenter` with the embed's
-  `navigator.mediaSession` metadata. In the simulator the lock screen showed the YouTube video's title and channel,
-  a progress bar and a grey artwork square. In one run the elapsed time advanced (2:20 → 2:36), in another it stayed
-  at `--:--` while the audio carried on. It shows the YouTube title and channel, not the Discogs release.
-- **Buttons:** YouTube's embed registers `play`, `pause`, `seekbackward`, `seekforward` and `seekto` and sets
-  `nexttrack` / `previoustrack` to null. The script registers next / previous 100 ms and 1.5 s after each `playing`
-  (YouTube resets them) and passes them to the app (`onPageCommand` → the queue's next / previous). Play / pause stay
-  YouTube's; the queue follows them.
-- **Not verified:** the simulator's lock screen shows no transport buttons and its Control Center has no media
-  module, so none of the buttons could be pressed there. An earlier attempt that took over `setActionHandler` at
-  document start made the Now Playing card disappear, so the script only adds next / previous after playback starts.
-- **Follow-ups if wanted:** set `navigator.mediaSession.metadata` in the embed frame from the queue (artist, title,
-  cover) so the lock screen shows the release. Headphone and CarPlay buttons go through the same media session.
+- **Now Playing:** WebKit publishes the playing element to `MPNowPlayingInfoCenter` with the embed frame's
+  `navigator.mediaSession` metadata.
+- **What YouTube does:** its embed registers `play`, `pause`, `seekbackward`, `seekforward` and `seekto`, sets
+  `nexttrack` / `previoustrack` to null and sets its own title and channel, again on every state change (load,
+  playing, buffering), in bursts. On the phone that showed −10 s / +10 s buttons and no Previous / Next.
+- **What the script does** (embed frame): it wraps `MediaSession.prototype.setActionHandler` and the `metadata`
+  setter. Until the first `playing` YouTube's calls pass through; an earlier attempt that took over at document start
+  made the Now Playing card disappear. From the first `playing` on, the script owns the session: `previoustrack` /
+  `nexttrack` tell the queue, `seekbackward` / `seekforward` are null, and `play` / `pause` run YouTube's own
+  handlers and tell the queue so the app stays in step. YouTube's later calls are only remembered (its play / pause
+  handlers are what ours call). `seekto` stays YouTube's.
+- **The record:** the app sends the current item's track title, artist, release and cover to the page (see the
+  messages section) and the script sets it as `MediaMetadata`; YouTube's own metadata is ignored while the session
+  is owned.
+- **Verified:** in the simulator, through a probe in the page: after the first `playing` the handlers are play /
+  pause / previous / next with both seeks null, the metadata is the queue item's, and both follow each track change.
+  The simulator's lock screen has no transport buttons, so pressing them was checked on the phone: Previous / Next
+  show and work. Headphone and CarPlay buttons go through the same media session.
 
-## Messages from the page to the app
+## Messages between the page and the app
 react-native-youtube-iframe handles the web view's `onMessage` itself and passes only known events on. Its
 `playerQualityChange` event hands its `data` to `onPlaybackQualityChange` untouched, so the embed frame posts
 `{eventType: "playerQualityChange", data: "digger:next"}` through `window.webkit.messageHandlers.ReactNativeWebView`
 (available in sub-frames, unlike `window.ReactNativeWebView`). `parsePageCommand` tells these apart from real quality
 changes.
+
+The other way, the library posts only its own commands. Its `volume` prop is posted as
+`{"eventName":"setVolume","meta":{"volume":…}}` whenever it changes, and the hosted page ignores `setVolume`, so
+`nowPlayingVolume` puts the record there (`{diggerNowPlaying: {...}}`). The top page takes that message before the
+hosted page sees it and forwards the record to the embed frame with `postMessage`; the player's volume is never
+touched.
+
+## Phone reports (after the first build)
+**Skips kept the same track.** On the phone, Next track, Next record, Previous and Queue taps in the foreground kept
+playing the track that was on. None of it reproduced in the simulator, with the dev route or the real Now Playing
+screen, before or after a minute in the background, nor with the phone's background sequence imitated in the page
+(iOS pausing the `<video>` natively, YouTube's own `play()` refused for 450 ms, then the script's resume). Seeking
+works on the phone, so `injectJavaScript` and YouTube's command channel into the embed do too; what's left is
+YouTube not acting on a `loadVideoById` or a second media source still playing. Both are now guarded:
+- The page remembers the video each `loadVideoById` asked for. 1.5 s later, if the player holds another video, it
+  sends the load again (up to six times); an old video reporting PLAYING no longer cancels that check. In the
+  simulator, with the probe swallowing a skip's load command, the old track played on (the phone's symptom) until
+  the check sent it again and the new track started 1.8 s after the tap.
+- In the embed frame only one media element plays: when one starts, any other that is playing is paused. And a
+  video emptied by a new load is never brought back by the background resume.
+Still to confirm on the phone.
+
+**Dragging the scrub bar didn't seek; tapping did.** Now Playing is a card with `gestureDirection: 'vertical'` and
+`fullScreenGestureEnabled`, so expo-router sets `animationMatchesGesture` and react-native-screens installs its
+full-screen `RNSPanGestureRecognizer`. That is a plain `UIPanGestureRecognizer`: it begins after ~10 pt of movement
+in any direction and cancels the JS touches (`cancelTouchesInParent`), so the scrub bar's PanResponder was
+terminated whatever `onPanResponderTerminationRequest` returned. A tap never moves 10 pt. The scrub bar now uses
+Gesture Handler: a pan that activates after 1 pt (so the screen's pan fails) plus a tap, exclusive, pan first. The
+fill follows the finger and the seek happens on release. Checked in the simulator on a card with Now Playing's
+options: drags right and left seek to where they end, a tap seeks, and a vertical swipe elsewhere still closes
+the card.
 
 ## Shipping it
 **Expo Go (now):** nothing beyond this branch. Publish with EAS Update as usual; runtime version policy is
@@ -164,6 +202,9 @@ changes.
 1. Play, lock the phone: audio carries on, and is still playing after a few minutes and across a track change.
 2. Play, switch to another app: same.
 3. Lock screen and Control Center: play / pause, next and previous work, and the app shows the right track on return.
+   Previous / Next show and keep playing for 10–15 minutes (confirmed).
+7. In the app after time in the background: Next track, Next record, Previous and a Queue row each change the
+   audible track; dragging the scrub bar seeks.
 4. A call or Siri pauses it, and it doesn't restart by itself afterwards.
 5. Settings → "Play in background" off: it pauses on the way out and resumes on return.
 6. Opening the app after a long time away shows the right track, position and play state.
