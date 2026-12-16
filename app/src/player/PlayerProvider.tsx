@@ -35,7 +35,7 @@ import {
 import type { PageCommand } from './backgroundScript';
 import { listingToQueueItems, previousAction, skimStartSeconds, stallWait } from './queue';
 import { initialPlayerState, playerReducer, type PlayerAction } from './reducer';
-import { initialTracker, onPlayerEvent, onStall, trackLoad, type PlayerEvent } from './sequencing';
+import { initialTracker, onPlayerEvent, onStall, trackIntent, trackLoad, type PlayerEvent } from './sequencing';
 import { useAppActive } from './useAppActive';
 
 const KEEP_AWAKE_TAG = 'digger-player';
@@ -199,6 +199,10 @@ export function PlayerProvider({
     tracker.current = next;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.startCount, state.queue]);
+  // What the app last asked the player for, so its older reports don't undo it.
+  useLayoutEffect(() => {
+    tracker.current = trackIntent(tracker.current, state.playing, Date.now());
+  }, [state.playing]);
   const run = useCallback((actions: PlayerAction[]) => actions.forEach(dispatch), []);
 
   // A video that never starts (blocked, removed, webview stuck) is skipped
@@ -353,6 +357,7 @@ export function PlayerProvider({
           s,
           away: backgroundRef.current && AppState.currentState !== 'active',
           held: background.current !== null,
+          now: Date.now(),
         });
         if (!r.accepted) return;
         tracker.current = r.tracker;

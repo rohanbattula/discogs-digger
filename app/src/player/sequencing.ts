@@ -15,6 +15,8 @@ import type { PlayerAction, PlayerState } from './reducer';
 
 /** A video that never starts is skipped; after this many in a row the queue pauses instead. */
 export const MAX_DEAD_IN_A_ROW = 3;
+/** A player report that contradicts what the app just asked for is believed only after this long. */
+export const INTENT_MS = 3000;
 
 export interface Load {
   /** The reducer's `startCount` when this load began. */
@@ -29,18 +31,27 @@ export interface Load {
   started: boolean;
 }
 
+/** The latest play or pause the app asked for, and whether the player has acted on it. */
+export interface Intent {
+  playing: boolean;
+  at: number;
+  confirmed: boolean;
+}
+
 export interface Tracker {
   load: Load;
   /** Videos skipped in a row because they never started (FR-5.8). */
   deadInARow: number;
   /** The queue the streak belongs to. */
   queue: number;
+  intent: Intent;
 }
 
 export const initialTracker: Tracker = {
   load: { token: -1, key: null, videoId: null, since: 0, answered: false, started: false },
   deadInARow: 0,
   queue: 0,
+  intent: { playing: false, at: 0, confirmed: true },
 };
 
 /** The tracker for the load the state is on now (unchanged if it already is). */
@@ -61,7 +72,13 @@ export function trackLoad(t: Tracker, s: PlayerState, now: number): Tracker {
           },
     deadInARow: t.queue === s.queue ? t.deadInARow : 0,
     queue: s.queue,
+    intent: t.intent,
   };
+}
+
+/** The app asked to play or to pause (the queue's `playing` changed). */
+export function trackIntent(t: Tracker, playing: boolean, now: number): Tracker {
+  return t.intent.playing === playing ? t : { ...t, intent: { playing, at: now, confirmed: false } };
 }
 
 /** A player event, with the video the page says it is about (null: not known). */
@@ -87,6 +104,7 @@ export interface EventContext {
   away: boolean;
   /** The app paused on the way out and will resume on return (background play off). */
   held: boolean;
+  now: number;
 }
 
 const guard = (load: number, action: PlayerAction): PlayerAction => ({ type: 'forLoad', load, action });
@@ -99,6 +117,13 @@ export function onPlayerEvent(t: Tracker, ev: PlayerEvent, ctx: EventContext): O
   }
   const load = { ...l, answered: true };
   const token = l.token;
+  const intent = t.intent;
+  // The app just asked for the opposite and the player hasn't acted on it
+  // yet: this report predates the request (Pause then Play in quick
+  // succession), so it mustn't undo it.
+  const pending = !intent.confirmed && ctx.now - intent.at < INTENT_MS;
+  const confirm = (playing: boolean) =>
+    intent.playing === playing && !intent.confirmed ? { ...intent, confirmed: true } : intent;
   const out = (actions: PlayerAction[], tracker: Tracker = { ...t, load }): Outcome => ({
     tracker,
     actions,
@@ -111,20 +136,20 @@ export function onPlayerEvent(t: Tracker, ev: PlayerEvent, ctx: EventContext): O
     case PLAYER_STATES.PLAYING: {
       const actions: PlayerAction[] = [guard(token, { type: 'started' })];
       // Started from the lock screen or Control Center.
-      if (ctx.away && !ctx.s.playing) actions.push(guard(token, { type: 'play' }));
+      if (ctx.away && !ctx.s.playing && !(pending && !intent.playing)) actions.push(guard(token, { type: 'play' }));
       return {
-        ...out(actions, { ...t, load: { ...load, started: true }, deadInARow: 0 }),
+        ...out(actions, { ...t, load: { ...load, started: true }, deadInARow: 0, intent: confirm(true) }),
         firstPlay: !l.started,
       };
     }
-    case PLAYER_STATES.PAUSED:
+    case PLAYER_STATES.PAUSED: {
       // Paused from inside the video (or by iOS) while we meant to play.
       // Away with background play on, the page plays it again (backgroundScript).
-      return out(
-        ctx.s.playing && !ctx.s.loading && !ctx.held && !ctx.away ? [guard(token, { type: 'pause' })] : [],
-      );
+      const external = ctx.s.playing && !ctx.s.loading && !ctx.held && !ctx.away && !(pending && intent.playing);
+      return out(external ? [guard(token, { type: 'pause' })] : [], { ...t, load, intent: confirm(false) });
+    }
     case PLAYER_STATES.BUFFERING:
-      return out([guard(token, { type: 'buffering' })]);
+      return out([guard(token, { type: 'buffering' })], { ...t, load, intent: confirm(true) });
     case PLAYER_STATES.ENDED:
       // Only a video that played in this load can have ended in it.
       return out(l.started ? [guard(token, { type: 'next' })] : []);

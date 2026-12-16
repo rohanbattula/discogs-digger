@@ -4,10 +4,12 @@ import { listingsToQueue, stallWait } from '../queue';
 import { initialPlayerState, playerReducer, type PlayerAction, type PlayerState } from '../reducer';
 import {
   initialTracker,
+  INTENT_MS,
   MAX_DEAD_IN_A_ROW,
   onPlayerEvent,
   onStall,
   parsePlayerEvent,
+  trackIntent,
   trackLoad,
   type PlayerEvent,
   type Tracker,
@@ -49,6 +51,7 @@ class Sim {
   /** React commits: the tracker follows the state and the stall timer is re-armed. */
   commit() {
     this.t = trackLoad(this.t, this.s, Date.now());
+    this.t = trackIntent(this.t, this.s.playing, Date.now());
     const deps = `${this.s.loading}/${this.s.playing}/${this.s.startCount}`;
     if (deps !== this.deps && this.s.loading && this.s.playing) this.since = Date.now();
     this.deps = deps;
@@ -60,7 +63,7 @@ class Sim {
   }
   /** A tagged event from the playing player. */
   event(ev: PlayerEvent) {
-    const r = onPlayerEvent(this.t, ev, { s: this.s, away: this.away, held: false });
+    const r = onPlayerEvent(this.t, ev, { s: this.s, away: this.away, held: false, now: Date.now() });
     if (!r.accepted) return;
     this.t = r.tracker;
     if (r.firstPlay && r.tracker.load.videoId) this.played.push(r.tracker.load.videoId);
@@ -269,6 +272,47 @@ describe('timers tied to a load', () => {
     sim.state(PLAYER_STATES.ENDED, sim.id);
     sim.commit();
     jest.advanceTimersByTime(15000 * (MAX_DEAD_IN_A_ROW - 1));
+    expect(sim.s.playing).toBe(true);
+  });
+});
+
+describe('play and pause in quick succession', () => {
+  it("a PAUSED from before the user's Play doesn't pause again", () => {
+    const sim = playing();
+    sim.act({ type: 'pause' });
+    sim.act({ type: 'play' });
+    // The pause the app asked for, reported after Play was tapped.
+    sim.state(PLAYER_STATES.PAUSED, 'a1');
+    sim.commit();
+    expect(sim.s.playing).toBe(true);
+    // Once the player plays again, a pause from inside the video counts.
+    sim.state(PLAYER_STATES.PLAYING, 'a1');
+    sim.state(PLAYER_STATES.PAUSED, 'a1');
+    sim.commit();
+    expect(sim.s.playing).toBe(false);
+  });
+
+  it('a pause the player keeps reporting is believed after a while', () => {
+    const sim = playing();
+    sim.act({ type: 'pause' }, { type: 'play' });
+    sim.commit();
+    jest.advanceTimersByTime(INTENT_MS);
+    sim.state(PLAYER_STATES.PAUSED, 'a1');
+    sim.commit();
+    expect(sim.s.playing).toBe(false);
+  });
+
+  it("away, a PLAYING from before a lock-screen pause doesn't start the queue again", () => {
+    const sim = playing();
+    sim.away = true;
+    sim.act({ type: 'pause' });
+    sim.state(PLAYER_STATES.PLAYING, 'a1');
+    sim.commit();
+    expect(sim.s.playing).toBe(false);
+    // A start from the lock screen later on does.
+    sim.state(PLAYER_STATES.PAUSED, 'a1');
+    sim.state(PLAYER_STATES.PLAYING, 'a1');
+    sim.commit();
     expect(sim.s.playing).toBe(true);
   });
 });
