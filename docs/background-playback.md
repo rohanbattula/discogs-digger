@@ -1,8 +1,7 @@
 # Background playback
 
-Branch `feat/background-playback`. The app is for personal use, so on this branch the owner set aside YouTube's
-embed terms, NFR-5 ("no background-audio libraries") and FR-5.7 / FR-5.10 (pause in the background; no background
-audio or lock-screen controls). Investigated 2026-12-15 with Expo SDK 58 (Expo Go 58.0.9, iOS simulator),
+Branch `feat/background-playback`. The app is for personal use, so the owner set aside YouTube's embed terms;
+background playback is now P0 (FR-5.7, FR-5.10, FR-5.11, NFR-5 in `docs/REQUIREMENTS.md`). Investigated 2026-12-15 with Expo SDK 58 (Expo Go 58.0.9, iOS simulator),
 react-native-youtube-iframe 2.4.1 and react-native-webview 14.0.1.
 
 ## Answer in short
@@ -17,6 +16,9 @@ react-native-youtube-iframe 2.4.1 and react-native-webview 14.0.1.
   the record (track, artist, release, cover). On the phone it shows Previous / Next and kept playing 10–15 minutes.
 - In-app skips that kept the same track on the phone, and a scrub bar that sought on tap but not on drag: see
   "Phone reports" below.
+- Between tracks: in front the next video is preloaded on a second player (Next takes ~70 ms instead of ~450 ms);
+  away, a load the player never answers is skipped after 5 s and an error at once. Skim keeps going when locked.
+  See "Preloading, gaps and skim".
 - The native-stream alternative (Q4) isn't needed, and it would be the fragile option.
 
 ## Q1. Why audio stopped
@@ -193,21 +195,67 @@ fill follows the finger and the seek happens on release. Checked in the simulato
 options: drags right and left seek to where they end, a tap seeks, and a vertical swipe elsewhere still closes
 the card.
 
+## Preloading, gaps and skim
+**Preloading (FR-5.9).** `PlayerHost` keeps two players. While the app is in front and something is playing, the
+second one cues and buffers the next item (playing muted, so YouTube fetches it); when the queue moves on to that
+item the two swap roles and the warm one is unmuted. If it reports neither PLAYING nor BUFFERING within 1.5 s of
+the swap, the swap is abandoned and the item loads on the other player as before. Only the playing player owns the
+lock screen: the standby one gets a `nowPlaying: null` record, drops its media-session handlers and metadata, and
+never plays itself again from the background resume. Away from the app nothing is preloaded and nothing swaps (the
+standby's muted play would compete for the media session and WebKit won't start it anyway); track changes load on
+the playing player. `PRELOAD_NEXT_VIDEO` in `slots.ts` turns it off.
+
+Measured in the simulator, from the tap to the page's `playing` / to the app's PLAYING:
+
+| | Next track | Next record |
+|---|---|---|
+| Preloading on | 60–77 ms / 332–349 ms (also after a return from the background) | 13 ms / 284 ms |
+| Preloading off | 454 ms / 600 ms | 282 ms / 367 ms |
+
+The fallback was checked by making the warm player ignore its start: the track played on the other player 1.86 s
+after the tap. In the background (80 s, a track ending on its own) there was no swap, the next track loaded on the
+playing player in 0.4 s, and the lock screen stayed with it; back in front the standby warmed the following track
+and the next swap worked.
+
+**Gaps in the background (FR-5.11).** A video that errors is skipped at once, in front or away. A video that never
+reaches PLAYING is skipped after 15 s in front. Away with "Play in background" on, it is skipped after 5 s if the
+player hasn't reported any state for it since the load began; once the player has answered (unstarted, buffering,
+cued), or for a track that already played and is buffering again, the wait stays 15 s. The wait counts from when
+loading began, so leaving or coming back mid-load keeps the time spent. The timers are React Native's, which keep
+firing in the background while the app is alive (seen in every run: RN logs every 5 s while away).
+
+Why the condition, and not a flat 5 s: after about 30 s away (home screen or locked), whenever the playing video
+stops for a track change, the simulator throttles the page: its timers stretch to 3–7 s and a playable video takes
+2–9 s to reach PLAYING. With a flat 5 s, two playable tracks in a row were skipped, and with the screen locked the
+queue ran to its end. With the condition, the same runs played every track (5.3 s and 9.2 s starts under lock), while
+a test video whose load never reached the player was skipped 5.2 s after the previous track ended and an
+unplayable one 0.2 s after that: about 6 s of silence in all.
+
+The throttling is the simulator's; whether the phone throttles the same way is on the checklist. If it does and the
+gaps get long, the next measure would be a silent looping `<audio>` element in the page during track changes while
+hidden, so the media session and audio session stay active between videos. Not built.
+
+**Skim** works with the screen locked and on the home screen without changes: the 1 s position poll and the
+advance run on React Native timers, and the seek to the start point goes to the page like any other command. Under
+lock: A1 → A2 → B1 (a 19 s video that ended before its skim time) → C1, each starting at its skim point, every
+~20 s.
+
 ## Shipping it
 **Expo Go (now):** nothing beyond this branch. Publish with EAS Update as usual; runtime version policy is
-`sdkVersion`, so the update reaches Expo Go on SDK 58. Before merging to `main`, update NFR-5, FR-5.7 and FR-5.10 in
-`docs/REQUIREMENTS.md` and the "foreground only" rule in `CLAUDE.md`, which this branch sets aside.
+`sdkVersion`, so the update reaches Expo Go on SDK 58.
 
 **Check on the phone** (the simulator can't show these):
 1. Play, lock the phone: audio carries on, and is still playing after a few minutes and across a track change.
 2. Play, switch to another app: same.
 3. Lock screen and Control Center: play / pause, next and previous work, and the app shows the right track on return.
    Previous / Next show and keep playing for 10–15 minutes (confirmed).
-7. In the app after time in the background: Next track, Next record, Previous and a Queue row each change the
+4. In the app after time in the background: Next track, Next record, Previous and a Queue row each change the
    audible track; dragging the scrub bar seeks.
-4. A call or Siri pauses it, and it doesn't restart by itself afterwards.
-5. Settings → "Play in background" off: it pauses on the way out and resumes on return.
-6. Opening the app after a long time away shows the right track, position and play state.
+5. A call or Siri pauses it, and it doesn't restart by itself afterwards.
+6. Settings → "Play in background" off: it pauses on the way out and resumes on return.
+7. Opening the app after a long time away shows the right track, position and play state.
+8. Locked, across a few track changes: how long the silence between tracks is (the simulator throttles the page
+   after ~30 s away; see "Gaps in the background"), and that skim keeps moving.
 
 **Development build** (only if Expo Go is dropped; not built for this investigation):
 1. `UIBackgroundModes: ["audio"]` is already in `app.json` → `ios.infoPlist`.
