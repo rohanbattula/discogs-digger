@@ -92,6 +92,16 @@ export const BACKGROUND_SCRIPT = `(function () {
     stopped = { video: e.target, at: now };
     [500, 1000, 2000, 4000].forEach(function (ms) { setTimeout(resume, ms); });
   }, true);
+  // A new video empties the element: what was stopped before isn't brought back.
+  document.addEventListener('emptied', function (e) {
+    if (stopped && stopped.video === e.target) stopped = null;
+  }, true);
+  // Only one video sounds: whatever else is still playing stops when one starts.
+  document.addEventListener('playing', function (e) {
+    document.querySelectorAll('video, audio').forEach(function (m) {
+      if (m !== e.target && !m.paused) m.pause();
+    });
+  }, true);
   function resume() {
     var s = stopped;
     if (!s || !s.video.paused || s.video.ended || !reallyHidden()) return;

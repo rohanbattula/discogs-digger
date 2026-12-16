@@ -54,6 +54,9 @@ const PARAMS = {
  * start is refused: if the player isn't playing or buffering 1.5 s after
  * playVideo / loadVideoById, it starts again muted and unmutes on PLAYING.
  * Where audible starts work (a device) it does nothing.
+ *
+ * The same check makes sure a skip took: if the player still holds another
+ * video 1.5 s after loadVideoById, the load is sent again.
  */
 const PLAYER_PAGE_SCRIPT = `(function () {
   var wantSound = true, pending = false, listening = false, timer = null;
@@ -67,12 +70,25 @@ const PLAYER_PAGE_SCRIPT = `(function () {
     p[name] = fn;
   }
   function raw(p, name) { return p[name].raw || p[name]; }
-  var tries = 0;
+  var tries = 0, wanted = null;
+  function loaded(p) {
+    try {
+      var d = p.getVideoData && p.getVideoData();
+      if (d && d.video_id) return d.video_id;
+      var m = /[?&]v=([^&#]+)/.exec(p.getVideoUrl());
+      return m ? m[1] : null;
+    } catch (e) { return null; }
+  }
   function watch(again) {
     if (!again) tries = 0;
     clearTimeout(timer);
     timer = setTimeout(function () {
       var p = window.player, st = p.getPlayerState();
+      if (wanted && loaded(p) !== wanted) {
+        raw(p, 'loadVideoById')({ videoId: wanted });
+        tries++; if (tries < 6) watch(true);
+        return;
+      }
       if (st === 1 || st === 3) return;
       if (wantSound) { raw(p, 'mute')(); pending = true; }
       raw(p, 'playVideo')();
@@ -89,12 +105,20 @@ const PLAYER_PAGE_SCRIPT = `(function () {
         o();
       };
     });
-    wrap(p, 'loadVideoById', function (o) { return function (a) { o(a); watch(); }; });
+    wrap(p, 'loadVideoById', function (o) {
+      return function (a) {
+        wanted = a && typeof a === 'object' ? a.videoId : a;
+        o(a);
+        watch();
+      };
+    });
+    wrap(p, 'cueVideoById', function (o) { return function (a) { wanted = null; clearTimeout(timer); o(a); }; });
     wrap(p, 'pauseVideo', function (o) { return function () { clearTimeout(timer); o(); }; });
     if (!listening) {
       listening = true;
       p.addEventListener('onStateChange', function (e) {
-        if (e.data === 1) clearTimeout(timer);
+        // The old video may still report PLAYING while the new one loads.
+        if (e.data === 1 && (!wanted || loaded(p) === wanted)) clearTimeout(timer);
         if (e.data === 1 && pending && wantSound) {
           pending = false;
           // Unmuting in the same breath as the first PLAYING is ignored: retry until it sticks.
