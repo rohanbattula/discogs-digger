@@ -12,7 +12,7 @@ These are facts about the APIs this app depends on. They drive the architecture.
 2. **The Discogs seller inventory endpoint barely filters.** `GET /users/{username}/inventory` supports only `status`, `sort` and `sort_order`. Its listings include price, condition, a format string, year and artist/title, but **not** genre, style, label, country or video links.
 3. **The Discogs rate limit is about 60 requests a minute when signed in.** Fetching each release one at a time is far too slow (a seller with 5,000 records would take about 80 minutes).
 4. **Fix for 2 and 3:** a Supabase backend built from Discogs' monthly **data dumps**, holding only Electronic vinyl releases. The app looks up release details in batches from Supabase instead of calling Discogs once per release.
-5. **Audio comes only from the YouTube videos attached to each release.** Playback uses the official YouTube iframe player, so it works **only while the app is open on screen**. Background audio and lock-screen controls are out of scope.
+5. **Audio comes only from the YouTube videos attached to each release.** Playback uses the official YouTube iframe player and **keeps going in the background and with the screen locked**, with lock-screen controls (P0).
 
 ## Architecture
 
@@ -100,17 +100,18 @@ Mobile app (Expo RN) ── Discogs API (OAuth, inventory, wantlist, fallback lo
 - FR-4.5 Save a filter for a seller as a named "Dig", for example "Dub techno 12\" VG+ under $15".
 - FR-4.6 The style list shows only styles that exist in the current seller's synced inventory, with counts.
 
-### 5. Playback (foreground only)
+### 5. Playback (background playback is P0)
 - FR-5.1 Player: `react-native-youtube-iframe`, kept mounted in one persistent player that sits above the navigation, so audio doesn't restart when you change screens or the list re-renders.
 - FR-5.2 Queue: turn the current filtered results into a queue. Play in order or shuffle.
 - FR-5.3 Play a single track (video) or all of a release's videos in order.
 - FR-5.4 Controls: play/pause, next track, **next release** (skip the rest of the record), previous, scrub bar.
 - FR-5.5 Mini-player bar above the tab bar. Swipe up for the full Now Playing screen: artwork, artist/title, track name, seller price and condition, and Like / Pass / Add to Crate / Buy.
 - FR-5.6 Keep the screen awake while something is playing (`expo-keep-awake`).
-- FR-5.7 Pause when the app goes to the background; when you come back, resume at the same track and position.
+- FR-5.7 Keep playing when the app goes to the background or the screen locks, through the whole queue, including moving on to the next track and record. A "Play in background" setting (on by default) switches back to pausing on leave and resuming at the same track and position.
 - FR-5.8 Videos that won't play (removed, private, region-blocked, not embeddable) are skipped automatically, logged, and the listing is marked "no audio".
 - FR-5.9 Load the next item's details and video in advance so the gap between tracks stays short.
-- FR-5.10 Out of scope: background audio, lock-screen / Control Center controls, headphone and Bluetooth buttons, pulling audio out of YouTube.
+- FR-5.10 The lock screen and Control Center show the current record and offer Play/Pause, Previous and Next (not 10-second skips); headphone and Bluetooth buttons use the same controls. Out of scope: pulling audio out of YouTube.
+- FR-5.11 In the background, a video that errors or never starts is skipped within about 5 seconds, so the queue doesn't stall and iOS doesn't suspend the app during the silence.
 
 ### 6. Triage, Crate & Buy
 - FR-6.1 Like / Pass on any listing, from the list (swipe gestures) or from Now Playing. Passed items can be hidden.
@@ -156,7 +157,7 @@ Mobile app (Expo RN) ── Discogs API (OAuth, inventory, wantlist, fallback lo
   - Split the player into separate contexts: `PlayerStateContext` (queue, current item, playing/paused) and `PlayerActionsContext` (a dispatch that never changes), so components that only send commands never re-render.
   - Playback position: the scrub bar / progress components ask the player for `getCurrentTime()` themselves (about every 500ms, only while visible) and keep it in local `useState`. Position is not part of the shared player state, so list rows that highlight the current track only re-render when the track changes.
   - Filter state lives in a reducer at the seller screen; derived results are memoized.
-- NFR-5 No background-audio libraries.
+- NFR-5 Background audio comes from the YouTube iframe player kept running in the background (see `docs/background-playback.md`); no audio extraction and no separate audio player.
 - NFR-6 Backend: Supabase Postgres; the pipeline lives in `/pipeline` in the same repo (monorepo: `/app`, `/pipeline`, `/supabase` migrations).
 
 ### Performance
@@ -230,7 +231,7 @@ Mobile app (Expo RN) ── Discogs API (OAuth, inventory, wantlist, fallback lo
 
 ## Out of scope (v1)
 - Any genre other than Electronic, and any format other than vinyl
-- Background audio or lock-screen controls
+- Pulling audio out of YouTube to play it outside the iframe player
 - Reading or editing the real Discogs cart through the API, running scripts on Discogs pages, and checking out inside the app
 - Searching the whole marketplace across all sellers
 - Selling or managing inventory
