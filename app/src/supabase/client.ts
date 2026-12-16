@@ -114,11 +114,9 @@ export interface SupabaseTables {
 
 /** The newest `dump_meta` row. */
 export async function fetchDumpMeta(sb: SupabaseTables = getSupabase() as unknown as SupabaseTables): Promise<DumpMeta> {
-  const { data, error } = await sb
-    .from('dump_meta')
-    .select('dump_date, max_release_id')
-    .order('dump_date', { ascending: false })
-    .limit(1);
+  const { data, error } = await perf.time('supabase dump_meta', 'fetch', async () =>
+    sb.from('dump_meta').select('dump_date, max_release_id').order('dump_date', { ascending: false }).limit(1),
+  );
   if (error) throw new Error(error.message);
   const row = (data as { dump_date: string; max_release_id: number | string }[] | null)?.[0];
   if (!row) throw new Error('dump_meta is empty');
@@ -127,7 +125,7 @@ export async function fetchDumpMeta(sb: SupabaseTables = getSupabase() as unknow
 
 /** The `styles` table: id to name. */
 export async function fetchStyles(sb: SupabaseTables = getSupabase() as unknown as SupabaseTables) {
-  const { data, error } = await sb.from('styles').select('id, name');
+  const { data, error } = await perf.time('supabase styles', 'fetch', async () => sb.from('styles').select('id, name'));
   if (error) throw new Error(error.message);
   return (data ?? []) as { id: number; name: string }[];
 }

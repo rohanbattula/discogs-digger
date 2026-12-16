@@ -1,4 +1,5 @@
 import { config } from '../config';
+import { perf } from '../perf/perf';
 import { buildAuthHeader, Credentials } from '../auth/oauth';
 import type { ListingStatus } from '../model/types';
 import { DiscogsReleaseJson, InventoryPage, InventoryPageJson, listingStatusFromDiscogs, mapInventoryPage } from '../sync/mapping';
@@ -27,6 +28,13 @@ export interface DiscogsClient {
   getJson<T>(path: string, opts?: RequestOptions): Promise<T>;
 }
 
+/** "GET /users/x/inventory p3": the path without its query, plus the page number if there is one. */
+export function perfLabel(path: string): string {
+  const [base, query = ''] = path.split('?');
+  const page = /(?:^|&)page=(\d+)/.exec(query)?.[1];
+  return `GET ${base}${page ? ` p${page}` : ''}`;
+}
+
 export function createDiscogsClient(o: DiscogsClientOptions): DiscogsClient {
   async function request(path: string, opts: RequestOptions = {}) {
     const creds = o.getCredentials();
@@ -37,10 +45,11 @@ export function createDiscogsClient(o: DiscogsClientOptions): DiscogsClient {
       tokenSecret: creds?.tokenSecret,
     });
     try {
-      return await o.queue.request(`${API_BASE}${path}`, {
+      // NFR-8.6: time to response, rate-limit waits included, as the user feels it.
+      return await perf.time(perfLabel(path), 'fetch', () => o.queue.request(`${API_BASE}${path}`, {
         ...opts,
         headers: { 'User-Agent': USER_AGENT, Authorization: authorization, ...opts.headers },
-      });
+      }));
     } catch (e) {
       if (e instanceof AuthExpiredError) o.onAuthExpired();
       throw e;

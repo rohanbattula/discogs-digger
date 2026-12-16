@@ -19,6 +19,7 @@ export class PerfLog {
   constructor(private readonly now: () => number = () => globalThis.performance?.now() ?? Date.now()) {}
 
   mark(name: string): void {
+    if (!__DEV__) return;
     this.marks.set(name, this.now());
   }
 
@@ -33,6 +34,7 @@ export class PerfLog {
   }
 
   record(name: string, ms: number, kind: PerfEntry['kind'] = 'other'): void {
+    if (!__DEV__) return; // The overlay is dev only; release builds keep nothing.
     this.entries = [{ id: this.nextId++, name, kind, ms }, ...this.entries].slice(0, MAX_ENTRIES);
     this.notify();
   }
