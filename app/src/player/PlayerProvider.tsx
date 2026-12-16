@@ -321,7 +321,10 @@ export function PlayerProvider({
       },
       setPreloaded,
       onPageCommand(command) {
-        if (command === 'next') dispatch({ type: 'next' });
+        // From the lock screen or Control Center (backgroundScript).
+        if (command === 'play' || command === 'pause') {
+          if (stateRef.current.index >= 0) dispatch({ type: command });
+        } else if (command === 'next') dispatch({ type: 'next' });
         // The time is only polled while the app is in front: read it first.
         else void getPosition().finally(goPrevious);
       },

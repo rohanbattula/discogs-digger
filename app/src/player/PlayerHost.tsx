@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -19,7 +20,11 @@ import {
   usePlayerState,
   VideoFrameContext,
 } from "./contexts";
-import { BACKGROUND_SCRIPT, parsePageCommand } from "./backgroundScript";
+import {
+  BACKGROUND_SCRIPT,
+  nowPlayingVolume,
+  parsePageCommand,
+} from "./backgroundScript";
 import { PlayerInternalsContext } from "./PlayerProvider";
 import {
   assignSlots,
@@ -192,6 +197,9 @@ export const PlayerHost = memo(function PlayerHost() {
     [],
   );
 
+  // The record the lock screen shows (see nowPlayingVolume).
+  const nowPlaying = useMemo(() => nowPlayingVolume(current), [current]);
+
   const onPageCommand = internals?.onPageCommand;
   const onPageMessage = useCallback(
     (data: unknown) => {
@@ -229,6 +237,7 @@ export const PlayerHost = memo(function PlayerHost() {
           videoId={vid ?? undefined}
           play={active ? playing : slots.phase[i] === "warming"}
           mute={!active}
+          volume={active ? nowPlaying : undefined}
           onChangeState={
             active
               ? internals.onChangeState

@@ -1,3 +1,5 @@
+import type { QueueItem } from '../model/types';
+
 /**
  * Background playback for the YouTube web player (docs/background-playback.md).
  *
@@ -16,12 +18,18 @@
  *    out when background play is off) holds it: the top page passes it on
  *    to the embed frame. Pauses at other times (a call, Siri, another
  *    app's audio) are left alone.
- * 3. Lock screen and Control Center next / previous are claimed from
- *    YouTube (which clears them) and passed to the app.
+ * 3. The lock screen and Control Center show whatever the embed frame's
+ *    media session offers. YouTube offers 10 s skips and clears next and
+ *    previous, and sets its own title, every time its state changes. Once
+ *    playback starts, the script owns those actions: next and previous go
+ *    to the queue, the skips are removed, and play / pause run YouTube's
+ *    own handlers and tell the queue. The record's title, artist, release
+ *    and cover replace YouTube's.
  *
  * Messages to the app ride on the player's quality-change event:
  * react-native-youtube-iframe hands its data to onPlaybackQualityChange
- * untouched, and lets no other handler see the page's messages.
+ * untouched, and lets no other handler see the page's messages. Data from
+ * the app rides on its volume message (see nowPlayingVolume).
  */
 export const BACKGROUND_SCRIPT = `(function () {
   if (window.__diggerBackground) return;
@@ -47,12 +55,19 @@ export const BACKGROUND_SCRIPT = `(function () {
       e.stopImmediatePropagation();
     }, true);
   });
+
   if (!embed) {
-    // A pause from the app holds the embed frame's restart (below).
-    window.addEventListener('message', function (e) {
-      if (typeof e.data !== 'string' || e.data.indexOf('"eventName":"pauseVideo"') < 0) return;
+    // Pass the app's pauses and the record shown on the lock screen to the embed frame.
+    var toEmbed = function (data) {
       var frame = document.querySelector('iframe');
-      if (frame && frame.contentWindow) frame.contentWindow.postMessage('digger:hold', '*');
+      if (frame && frame.contentWindow) frame.contentWindow.postMessage(data, '*');
+    };
+    window.addEventListener('message', function (e) {
+      if (typeof e.data !== 'string') return;
+      if (e.data.indexOf('"eventName":"pauseVideo"') >= 0) toEmbed('digger:hold');
+      if (e.data.indexOf('"diggerNowPlaying"') < 0) return;
+      e.stopImmediatePropagation();
+      try { toEmbed({ digger: 'nowPlaying', data: JSON.parse(e.data).meta.volume.diggerNowPlaying }); } catch (err) {}
     }, true);
     return;
   }
@@ -71,11 +86,6 @@ export const BACKGROUND_SCRIPT = `(function () {
     scriptPausedAt = Date.now();
     return pause.apply(this, arguments);
   };
-  window.addEventListener('message', function (e) {
-    if (e.data !== 'digger:hold') return;
-    heldAt = Date.now();
-    e.stopImmediatePropagation();
-  }, true);
   document.addEventListener('pause', function (e) {
     var now = Date.now();
     if (now - scriptPausedAt < 250) return;
@@ -92,24 +102,109 @@ export const BACKGROUND_SCRIPT = `(function () {
   }
 
   var session = navigator.mediaSession;
-  function claim() {
-    if (!session) return;
-    try {
-      session.setActionHandler('nexttrack', function () { tell('next'); });
-      session.setActionHandler('previoustrack', function () { tell('previous'); });
-    } catch (e) {}
+  var MS = window.MediaSession && MediaSession.prototype;
+  var setHandler = MS && MS.setActionHandler;
+  var metaProp = MS && Object.getOwnPropertyDescriptor(MS, 'metadata');
+  var theirs = {}, owned = false, nowPlaying = null;
+  var mine = {
+    play: function (d) {
+      if (theirs.play) theirs.play(d);
+      tell('play');
+    },
+    pause: function (d) {
+      if (theirs.pause) theirs.pause(d);
+      tell('pause');
+    },
+    previoustrack: function () { tell('previous'); },
+    nexttrack: function () { tell('next'); },
+    seekbackward: null,
+    seekforward: null,
+  };
+  function own() {
+    if (!session || !setHandler) return;
+    owned = true;
+    Object.keys(mine).forEach(function (action) {
+      try { setHandler.call(session, action, mine[action]); } catch (e) {}
+    });
+    showNowPlaying();
   }
-  document.addEventListener('playing', function () {
-    setTimeout(claim, 100);
-    setTimeout(claim, 1500);
+  function showNowPlaying() {
+    if (!owned || !nowPlaying || !metaProp || !metaProp.set) return;
+    try { metaProp.set.call(session, new MediaMetadata(nowPlaying)); } catch (e) {}
+  }
+  if (session && setHandler) {
+    // YouTube sets these again on every state change; once owned, its calls are only remembered.
+    MS.setActionHandler = function (action, handler) {
+      if (this === session && Object.prototype.hasOwnProperty.call(mine, action)) {
+        theirs[action] = handler;
+        if (owned) return;
+      }
+      return setHandler.apply(this, arguments);
+    };
+    if (metaProp && metaProp.set) {
+      Object.defineProperty(MS, 'metadata', {
+        configurable: true,
+        enumerable: metaProp.enumerable,
+        get: metaProp.get,
+        set: function (value) {
+          if (this === session && owned && nowPlaying) return;
+          metaProp.set.call(this, value);
+        },
+      });
+    }
+    // Only once playing: taking the actions over before any media exists lost the lock screen card.
+    document.addEventListener('playing', function () { if (!owned) own(); }, true);
+  }
+
+  window.addEventListener('message', function (e) {
+    if (e.data === 'digger:hold') heldAt = Date.now();
+    else if (e.data && e.data.digger === 'nowPlaying') {
+      nowPlaying = e.data.data || null;
+      showNowPlaying();
+    } else return;
+    e.stopImmediatePropagation();
   }, true);
 })(); true;`;
 
-export type PageCommand = 'next' | 'previous';
+export type PageCommand = 'next' | 'previous' | 'play' | 'pause';
+
+const COMMANDS: Record<string, PageCommand> = {
+  'digger:next': 'next',
+  'digger:previous': 'previous',
+  'digger:play': 'play',
+  'digger:pause': 'pause',
+};
 
 /** The command a quality-change message carries, or null for a real quality change. */
 export function parsePageCommand(data: unknown): PageCommand | null {
-  if (data === 'digger:next') return 'next';
-  if (data === 'digger:previous') return 'previous';
-  return null;
+  return typeof data === 'string' ? (COMMANDS[data] ?? null) : null;
+}
+
+/** What the lock screen and Control Center show for a queue item. */
+export interface NowPlaying {
+  title: string;
+  artist: string;
+  album: string;
+  artwork: { src: string }[];
+}
+
+export function nowPlayingOf(item: QueueItem): NowPlaying {
+  return {
+    title: item.video.title || item.title,
+    artist: item.artist,
+    album: item.title,
+    artwork: item.thumb ? [{ src: item.thumb }] : [],
+  };
+}
+
+/**
+ * react-native-youtube-iframe offers no way to send the page anything but
+ * its own commands. Its volume prop is posted to the page as JSON
+ * ({eventName: 'setVolume', meta: {volume}}) whenever it changes, and the
+ * page ignores setVolume, so the record to show rides there and the page
+ * script picks it out. The player's volume itself is never changed.
+ */
+export function nowPlayingVolume(item: QueueItem | null): number | undefined {
+  if (!item) return undefined;
+  return { diggerNowPlaying: nowPlayingOf(item) } as unknown as number;
 }
