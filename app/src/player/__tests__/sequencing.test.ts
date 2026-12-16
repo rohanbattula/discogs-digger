@@ -7,6 +7,7 @@ import {
   INTENT_MS,
   MAX_DEAD_IN_A_ROW,
   onPlayerEvent,
+  onRestart,
   onStall,
   parsePlayerEvent,
   trackIntent,
@@ -251,7 +252,7 @@ describe('timers tied to a load', () => {
     expect(sim.id).toBe('b2');
   });
 
-  it(`pauses after ${MAX_DEAD_IN_A_ROW} videos in a row never start, even with repeat on`, () => {
+  it(`pauses after ${MAX_DEAD_IN_A_ROW} videos in a row never start, so repeat can't loop on them`, () => {
     const sim = new Sim();
     sim.act({ type: 'repeat', on: true }, { type: 'load', items: queue(), shuffle: false });
     jest.advanceTimersByTime(15000 * 10);
@@ -262,6 +263,17 @@ describe('timers tied to a load', () => {
     sim.state(PLAYER_STATES.PLAYING, sim.id);
     sim.commit();
     expect(sim.s.loading).toBe(false);
+  });
+
+  it("a skip by the user between dead videos starts the count again", () => {
+    const sim = new Sim();
+    sim.act({ type: 'load', items: queue(), shuffle: false });
+    jest.advanceTimersByTime(15000 * (MAX_DEAD_IN_A_ROW - 1));
+    expect(sim.skipped).toBe(MAX_DEAD_IN_A_ROW - 1);
+    sim.act({ type: 'next' });
+    jest.advanceTimersByTime(15000);
+    expect(sim.s.playing).toBe(true);
+    expect(sim.skipped).toBe(MAX_DEAD_IN_A_ROW);
   });
 
   it('a video that plays resets the count', () => {
@@ -314,6 +326,30 @@ describe('play and pause in quick succession', () => {
     sim.state(PLAYER_STATES.PLAYING, 'a1');
     sim.commit();
     expect(sim.s.playing).toBe(true);
+  });
+});
+
+describe('the same video started again', () => {
+  it('counts as started when the player was playing, instead of spinning into a stall skip', () => {
+    const sim = playing();
+    sim.act({ type: 'jump', key: '1:a1' });
+    expect(sim.s.loading).toBe(true);
+    const r = onRestart(sim.t, PLAYER_STATES.PLAYING);
+    sim.t = r.tracker;
+    sim.act(...r.actions);
+    expect(sim.s.loading).toBe(false);
+    jest.advanceTimersByTime(60000);
+    expect(sim.id).toBe('a1');
+    expect(sim.skipped).toBe(0);
+  });
+
+  it("waits for the player when it wasn't playing", () => {
+    const sim = playing();
+    sim.act({ type: 'jump', key: '1:a1' });
+    expect(onRestart(sim.t, PLAYER_STATES.ENDED).accepted).toBe(false);
+    sim.state(PLAYER_STATES.PLAYING, 'a1');
+    sim.commit();
+    expect(sim.s.loading).toBe(false);
   });
 });
 

@@ -35,7 +35,16 @@ import {
 import type { PageCommand } from './backgroundScript';
 import { listingToQueueItems, previousAction, skimStartSeconds, stallWait } from './queue';
 import { initialPlayerState, playerReducer, type PlayerAction } from './reducer';
-import { initialTracker, onPlayerEvent, onStall, trackIntent, trackLoad, type PlayerEvent } from './sequencing';
+import {
+  initialTracker,
+  onPlayerEvent,
+  onRestart,
+  onStall,
+  trackIntent,
+  trackLoad,
+  type Outcome,
+  type PlayerEvent,
+} from './sequencing';
 import { useAppActive } from './useAppActive';
 
 const KEEP_AWAKE_TAG = 'digger-player';
@@ -170,20 +179,6 @@ export function PlayerProvider({
   }, [stateRef]);
 
   const getDuration = useCallback(async () => (await within(playerRef.current?.getDuration(), READ_TIMEOUT_MS)) ?? 0, []);
-
-  // A new start of the same video (jump to the current item, a record
-  // repeated back to back, previous within 3 s) doesn't change videoId, so
-  // the player wouldn't restart on its own.
-  useEffect(() => {
-    const id = current?.video.id ?? null;
-    if (id !== null && id === lastVideoId.current) {
-      playerRef.current?.seekTo(0, true);
-      lastPosition.current = 0;
-      skimBase.current = 0;
-    }
-    lastVideoId.current = id;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.startCount]);
 
   // A new load: reset per-track bookkeeping. Before paint, so events that
   // arrive after this commit are checked against the new load.
@@ -336,6 +331,45 @@ export function PlayerProvider({
     [getDuration, skimRef],
   );
 
+  /** Carries out what sequencing decided about an event of the current load. */
+  const applyOutcome = useCallback(
+    (r: Outcome) => {
+      if (!r.accepted) return;
+      tracker.current = r.tracker;
+      const l = r.tracker.load;
+      const s = stateRef.current;
+      if (r.firstPlay) {
+        perf.measure('Tap to audio', TAP_MARK);
+        const cur = s.items.find((i) => i.key === l.key);
+        if (cur) eventsRef.current?.onPlayed?.(cur.listingId, cur.video.id);
+        if (s.skim) void applySkim(l.token);
+      }
+      if (r.unplayable) {
+        // FR-5.8: skip it, tell the owner of the data, tell the toast.
+        const cur = s.items.find((i) => i.key === l.key);
+        if (cur) eventsRef.current?.onUnplayable?.(cur.listingId, cur.video.id);
+        eventsRef.current?.onSkipped?.('unavailable');
+      }
+      run(r.actions);
+    },
+    [applySkim, eventsRef, stateRef, run],
+  );
+
+  // A new start of the same video (jump to the current item, a record
+  // repeated back to back, previous within 3 s) doesn't change videoId, so
+  // the player wouldn't restart on its own.
+  useEffect(() => {
+    const id = current?.video.id ?? null;
+    if (id !== null && id === lastVideoId.current) {
+      playerRef.current?.seekTo(0, true);
+      lastPosition.current = 0;
+      skimBase.current = 0;
+      applyOutcome(onRestart(tracker.current, playerState.current));
+    }
+    lastVideoId.current = id;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.startCount]);
+
   const goPrevious = useCallback(() => {
     // From the last polled time: asking the web player first made a tap wait on it.
     const r = previousAction(stateRef.current.index, lastPosition.current);
@@ -352,30 +386,14 @@ export function PlayerProvider({
     () => ({
       playerRef,
       onPlayerEvent(event) {
-        const s = stateRef.current;
         const r = onPlayerEvent(tracker.current, event, {
-          s,
+          s: stateRef.current,
           away: backgroundRef.current && AppState.currentState !== 'active',
           held: background.current !== null,
           now: Date.now(),
         });
-        if (!r.accepted) return;
-        tracker.current = r.tracker;
-        const l = r.tracker.load;
-        if (event.type === 'state') playerState.current = event.state;
-        if (r.firstPlay) {
-          perf.measure('Tap to audio', TAP_MARK);
-          const cur = s.items.find((i) => i.key === l.key);
-          if (cur) eventsRef.current?.onPlayed?.(cur.listingId, cur.video.id);
-          if (s.skim) void applySkim(l.token);
-        }
-        if (r.unplayable) {
-          // FR-5.8: skip it, tell the owner of the data, tell the toast.
-          const cur = s.items.find((i) => i.key === l.key);
-          if (cur) eventsRef.current?.onUnplayable?.(cur.listingId, cur.video.id);
-          eventsRef.current?.onSkipped?.('unavailable');
-        }
-        run(r.actions);
+        if (r.accepted && event.type === 'state') playerState.current = event.state;
+        applyOutcome(r);
       },
       setPreloaded,
       onPageCommand(command) {
@@ -383,11 +401,18 @@ export function PlayerProvider({
         if (command === 'play' || command === 'pause') {
           if (stateRef.current.index >= 0) dispatch({ type: command });
         } else if (command === 'next') dispatch({ type: 'next' });
-        // The time is only polled while the app is in front: read it first.
-        else void getPosition().finally(goPrevious);
+        else {
+          // The time is only polled while the app is in front: read it first.
+          // The press is about the track it was made on: if that one is gone
+          // by the time the read comes back, it is dropped.
+          const token = tracker.current.load.token;
+          void getPosition().finally(() => {
+            if (tracker.current.load.token === token) goPrevious();
+          });
+        }
       },
     }),
-    [applySkim, eventsRef, stateRef, backgroundRef, getPosition, goPrevious, run],
+    [applyOutcome, stateRef, backgroundRef, getPosition, goPrevious],
   );
 
   const actions = useMemo<PlayerActions>(() => {

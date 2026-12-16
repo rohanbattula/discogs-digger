@@ -13,7 +13,11 @@ import type { PlayerAction, PlayerState } from './reducer';
  * `forLoad`, which the reducer drops once that load is no longer current.
  */
 
-/** A video that never starts is skipped; after this many in a row the queue pauses instead. */
+/**
+ * A video that never starts is skipped; after this many in a row (with no
+ * skip or jump by the user in between) the queue pauses instead, in any
+ * queue: that many dead in a row points at the connection, not the videos.
+ */
 export const MAX_DEAD_IN_A_ROW = 3;
 /** A player report that contradicts what the app just asked for is believed only after this long. */
 export const INTENT_MS = 3000;
@@ -42,6 +46,8 @@ export interface Tracker {
   load: Load;
   /** Videos skipped in a row because they never started (FR-5.8). */
   deadInARow: number;
+  /** The load the last of those skips moved on from. */
+  skippedLoad: number;
   /** The queue the streak belongs to. */
   queue: number;
   intent: Intent;
@@ -50,6 +56,7 @@ export interface Tracker {
 export const initialTracker: Tracker = {
   load: { token: -1, key: null, videoId: null, since: 0, answered: false, started: false },
   deadInARow: 0,
+  skippedLoad: -1,
   queue: 0,
   intent: { playing: false, at: 0, confirmed: true },
 };
@@ -70,7 +77,10 @@ export function trackLoad(t: Tracker, s: PlayerState, now: number): Tracker {
             answered: false,
             started: false,
           },
-    deadInARow: t.queue === s.queue ? t.deadInARow : 0,
+    // The streak only runs through loads that stall skips started.
+    deadInARow:
+      t.queue === s.queue && (t.load.token === s.startCount || t.skippedLoad === t.load.token) ? t.deadInARow : 0,
+    skippedLoad: t.skippedLoad,
     queue: s.queue,
     intent: t.intent,
   };
@@ -165,7 +175,28 @@ export function onStall(t: Tracker): Outcome & { skipped: boolean } {
   if (dead >= MAX_DEAD_IN_A_ROW) {
     return { tracker: { ...t, deadInARow: 0 }, actions: [guard(token, { type: 'pause' })], accepted: true, skipped: false };
   }
-  return { tracker: { ...t, deadInARow: dead }, actions: [guard(token, { type: 'next' })], accepted: true, skipped: true };
+  return {
+    tracker: { ...t, deadInARow: dead, skippedLoad: token },
+    actions: [guard(token, { type: 'next' })],
+    accepted: true,
+    skipped: true,
+  };
+}
+
+/**
+ * The current video was started again from 0 (a jump to the current row, the
+ * same video twice in a row, repeat of a one-track queue). The player only
+ * seeks, so if it was playing it may report nothing new: it counts as
+ * started, rather than spinning until the stall skip.
+ */
+export function onRestart(t: Tracker, playerState: PLAYER_STATES | null): Outcome {
+  if (playerState !== PLAYER_STATES.PLAYING || t.load.started) return { tracker: t, actions: [], accepted: false };
+  return {
+    tracker: { ...t, load: { ...t.load, answered: true, started: true } },
+    actions: [guard(t.load.token, { type: 'started' })],
+    accepted: true,
+    firstPlay: true,
+  };
 }
 
 const STATE_CODES: Record<string, PLAYER_STATES> = {
