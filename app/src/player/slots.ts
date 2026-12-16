@@ -2,11 +2,10 @@
  * FR-5.9 / NFR-8: two YouTube players. One plays; the other loads the next
  * video muted, pauses as soon as it is playing (so its stream is buffered),
  * and takes over when the queue advances. The playing iframe is never
- * remounted (NFR-9). Off: in the iOS simulator the paused, buffered player
- * ignores playVideo when it takes over, so the next track never starts.
- * A single player loads each video as it comes.
+ * remounted (NFR-9). Only while the app is in front: away, the playing
+ * player loads each video itself, which is what keeps audio going.
  */
-export const PRELOAD_NEXT_VIDEO = false;
+export const PRELOAD_NEXT_VIDEO = true;
 
 export type SlotPhase = "idle" | "warming" | "warm";
 
@@ -35,6 +34,8 @@ export function assignSlots(
   curId: string | null,
   nextId: string | null,
   preload: boolean = PRELOAD_NEXT_VIDEO,
+  /** False keeps the playing player even when the other one is warm. */
+  swap: boolean = true,
 ): SlotState {
   let { active } = prev;
   const vid: [string | null, string | null] = [prev.vid[0], prev.vid[1]];
@@ -42,7 +43,7 @@ export function assignSlots(
   let standby: 0 | 1 = active === 0 ? 1 : 0;
 
   if (curId !== null && vid[active] !== curId) {
-    if (vid[standby] === curId && phase[standby] === "warm") {
+    if (swap && vid[standby] === curId && phase[standby] === "warm") {
       // The preloaded player takes over; the one that played goes quiet.
       phase[active] = "idle";
       active = standby;
@@ -86,4 +87,15 @@ export function markFailed(prev: SlotState, slot: 0 | 1): SlotState {
   const phase: [SlotPhase, SlotPhase] = [prev.phase[0], prev.phase[1]];
   phase[slot] = "idle";
   return { ...prev, phase };
+}
+
+/**
+ * The player that took over didn't start: go back to the other one and load
+ * the video there, as without preloading.
+ */
+export function abandonSwap(prev: SlotState): SlotState {
+  const other: 0 | 1 = prev.active === 0 ? 1 : 0;
+  const vid: [string | null, string | null] = [prev.vid[0], prev.vid[1]];
+  vid[other] = prev.vid[prev.active];
+  return { active: other, vid, phase: ["idle", "idle"] };
 }

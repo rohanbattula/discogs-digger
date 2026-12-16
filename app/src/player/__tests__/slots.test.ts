@@ -1,4 +1,4 @@
-import { assignSlots, initialSlots, markFailed, markWarm } from "../slots";
+import { abandonSwap, assignSlots, initialSlots, markFailed, markWarm } from "../slots";
 
 describe("slots", () => {
   it("loads the current video on the active player and buffers the next on the other", () => {
@@ -40,5 +40,21 @@ describe("slots", () => {
   it("returns the same state when nothing changes", () => {
     const s = assignSlots(initialSlots, "a", "b", true);
     expect(assignSlots(s, "a", "b", true)).toBe(s);
+  });
+
+  it("keeps the playing player when swapping isn't allowed", () => {
+    const warm = markWarm(assignSlots(initialSlots, "a", "b", true), 1);
+    const s = assignSlots(warm, "b", null, true, false);
+    expect(s.active).toBe(0);
+    expect(s.vid[0]).toBe("b");
+  });
+
+  it("goes back to the other player when the one that took over doesn't start", () => {
+    const warm = markWarm(assignSlots(initialSlots, "a", "b", true), 1);
+    const swapped = assignSlots(warm, "b", "c", true);
+    const s = abandonSwap(swapped);
+    expect(s).toEqual({ active: 0, vid: ["b", "b"], phase: ["idle", "idle"] });
+    // Nothing warm: the next skip loads on the playing player.
+    expect(assignSlots(s, "c", null, true).active).toBe(0);
   });
 });

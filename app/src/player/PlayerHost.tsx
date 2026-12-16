@@ -24,9 +24,11 @@ import {
   BACKGROUND_SCRIPT,
   nowPlayingVolume,
   parsePageCommand,
+  STANDBY_VOLUME,
 } from "./backgroundScript";
 import { PlayerInternalsContext } from "./PlayerProvider";
 import {
+  abandonSwap,
   assignSlots,
   initialSlots,
   markFailed,
@@ -34,9 +36,12 @@ import {
   PRELOAD_NEXT_VIDEO,
   type SlotState,
 } from "./slots";
+import { useAppActive } from "./useAppActive";
 
 /** iOS only keeps a web player running at 200x200 or larger. */
 const HIDDEN_SIZE = 200;
+/** A player that takes over must be playing or buffering by then, or the other one loads the video. */
+const HANDOVER_MS = 1500;
 
 const PARAMS = {
   controls: false,
@@ -59,7 +64,8 @@ const PARAMS = {
  * video 1.5 s after loadVideoById, the load is sent again.
  */
 const PLAYER_PAGE_SCRIPT = `(function () {
-  var wantSound = true, pending = false, listening = false, timer = null;
+  // pending: unmute once PLAYING; guarded: a muted restart is under way.
+  var wantSound = true, pending = false, guarded = false, listening = false, timer = null;
   // The player swaps in its own methods once ready, so wrap again whenever that happens.
   function wrap(p, name, make) {
     var orig = p[name];
@@ -90,18 +96,21 @@ const PLAYER_PAGE_SCRIPT = `(function () {
         return;
       }
       if (st === 1 || st === 3) return;
-      if (wantSound) { raw(p, 'mute')(); pending = true; }
+      if (wantSound) { raw(p, 'mute')(); pending = true; guarded = true; }
       raw(p, 'playVideo')();
       tries++; if (tries < 6) watch(true);
     }, 1500);
   }
   function patch(p) {
-    wrap(p, 'mute', function (o) { return function () { wantSound = false; pending = false; o(); }; });
+    wrap(p, 'mute', function (o) { return function () { wantSound = false; pending = guarded = false; o(); }; });
     wrap(p, 'unMute', function (o) {
       return function () {
         wantSound = true;
-        if (pending && p.getPlayerState() !== 1) return;
-        pending = false;
+        // A muted restart unmutes itself once playing.
+        if (guarded && p.getPlayerState() !== 1) return;
+        // Not playing yet (a preloaded player taking over): unmute now, and
+        // again once it plays in case this one doesn't stick.
+        pending = p.getPlayerState() !== 1;
         o();
       };
     });
@@ -120,7 +129,7 @@ const PLAYER_PAGE_SCRIPT = `(function () {
         // The old video may still report PLAYING while the new one loads.
         if (e.data === 1 && (!wanted || loaded(p) === wanted)) clearTimeout(timer);
         if (e.data === 1 && pending && wantSound) {
-          pending = false;
+          pending = guarded = false;
           // Unmuting in the same breath as the first PLAYING is ignored: retry until it sticks.
           var n = 0;
           var unmute = function () {
@@ -167,13 +176,15 @@ const WEB_VIEW_PROPS = {
 /**
  * The YouTube players. Mount once, after the navigator, so every screen and
  * modal is beneath it. Neither ever unmounts: when the video isn't on show
- * they stay at full size but invisible and untouchable. The second one
- * buffers the next video and takes over when the queue advances (FR-5.9).
+ * they stay at full size but invisible and untouchable. While the app is in
+ * front, the second one buffers the next video and takes over when the
+ * queue advances (FR-5.9); only the playing one has the lock screen.
  */
 export const PlayerHost = memo(function PlayerHost() {
   const internals = useContext(PlayerInternalsContext);
-  const { current, items, index, playing, loading, videoMode } =
+  const { current, items, index, playing, loading, videoMode, repeat } =
     usePlayerState();
+  const appActive = useAppActive();
   const { setVideoMode } = usePlayerActions();
   const frame = useContext(VideoFrameContext);
   const refs = [
@@ -182,16 +193,59 @@ export const PlayerHost = memo(function PlayerHost() {
   ] as const;
 
   const curId = current?.video.id ?? null;
-  const nextId = items[index + 1]?.video.id;
-  // Buffer the next video only once this one is playing, so they don't compete.
+  // What plays next in queue order (shuffle reorders the items; repeat wraps).
+  const nextId = (items[index + 1] ?? (repeat ? items[0] : undefined))?.video
+    .id;
+  // Buffer the next video only once this one is playing, so they don't
+  // compete, and only in front: away, the playing player loads each video
+  // itself, which is what keeps the audio going.
   const wantNext =
-    !loading && playing && nextId !== undefined && nextId !== curId
+    appActive && !loading && playing && nextId !== undefined && nextId !== curId
       ? nextId
       : null;
 
   const [stored, setStored] = useState<SlotState>(initialSlots);
-  const slots = assignSlots(stored, curId, wantNext);
+  const slots = assignSlots(
+    stored,
+    curId,
+    wantNext,
+    PRELOAD_NEXT_VIDEO,
+    appActive,
+  );
   if (slots !== stored) setStored(slots);
+
+  // The player that took over must start within HANDOVER_MS; if not, the
+  // other one loads the video, so a skip never hangs.
+  const handedOver = useRef(true);
+  const abandoning = useRef(false);
+  const lastActive = useRef(slots.active);
+  useEffect(() => {
+    if (lastActive.current === slots.active) return;
+    lastActive.current = slots.active;
+    if (abandoning.current) {
+      abandoning.current = false;
+      return;
+    }
+    handedOver.current = false;
+    const id = setTimeout(() => {
+      if (handedOver.current) return;
+      abandoning.current = true;
+      setStored((s) => abandonSwap(s));
+    }, HANDOVER_MS);
+    return () => clearTimeout(id);
+  }, [slots.active]);
+  const onChangeState = internals?.onChangeState;
+  const onActiveState = useCallback(
+    (state: PLAYER_STATES) => {
+      if (
+        state === PLAYER_STATES.PLAYING ||
+        state === PLAYER_STATES.BUFFERING
+      )
+        handedOver.current = true;
+      onChangeState?.(state);
+    },
+    [onChangeState],
+  );
 
   const playerRef = internals?.playerRef;
   useLayoutEffect(() => {
@@ -259,12 +313,14 @@ export const PlayerHost = memo(function PlayerHost() {
           width={showing ? frame.width : HIDDEN_SIZE}
           height={showing ? frame.height : HIDDEN_SIZE}
           videoId={vid ?? undefined}
-          play={active ? playing : slots.phase[i] === "warming"}
+          play={
+            active ? playing : slots.phase[i] === "warming" && appActive
+          }
           mute={!active}
-          volume={active ? nowPlaying : undefined}
+          volume={active ? nowPlaying : STANDBY_VOLUME}
           onChangeState={
             active
-              ? internals.onChangeState
+              ? onActiveState
               : (st: PLAYER_STATES) => onStandbyState(i, vid, st)
           }
           onError={

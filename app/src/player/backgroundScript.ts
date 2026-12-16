@@ -24,7 +24,9 @@ import type { QueueItem } from '../model/types';
  *    playback starts, the script owns those actions: next and previous go
  *    to the queue, the skips are removed, and play / pause run YouTube's
  *    own handlers and tell the queue. The record's title, artist, release
- *    and cover replace YouTube's.
+ *    and cover replace YouTube's. With two players (preloading), only the
+ *    playing one owns them: the app marks the other as standby, and that
+ *    one clears its actions, ignores YouTube's and never resumes.
  *
  * Messages to the app ride on the player's quality-change event:
  * react-native-youtube-iframe hands its data to onPlaybackQualityChange
@@ -81,7 +83,8 @@ export const BACKGROUND_SCRIPT = `(function () {
 
   var media = HTMLMediaElement.prototype;
   var pause = media.pause, play = media.play;
-  var scriptPausedAt = 0, heldAt = 0, stopped = null;
+  // The preloading player is standby until the app makes it the playing one.
+  var scriptPausedAt = 0, heldAt = 0, stopped = null, standby = false;
   media.pause = function () {
     scriptPausedAt = Date.now();
     return pause.apply(this, arguments);
@@ -104,7 +107,7 @@ export const BACKGROUND_SCRIPT = `(function () {
   }, true);
   function resume() {
     var s = stopped;
-    if (!s || !s.video.paused || s.video.ended || !reallyHidden()) return;
+    if (!s || standby || !s.video.paused || s.video.ended || !reallyHidden()) return;
     if (Math.abs(s.at - hiddenAt) > 3000) return;
     if (heldAt > s.at - 1000 || scriptPausedAt > s.at) { stopped = null; return; }
     var r = play.call(s.video);
@@ -138,6 +141,18 @@ export const BACKGROUND_SCRIPT = `(function () {
     });
     showNowPlaying();
   }
+  // A standby player leaves the lock screen to the playing one.
+  function release() {
+    if (!session || !setHandler) return;
+    owned = false;
+    Object.keys(mine).forEach(function (action) {
+      try { setHandler.call(session, action, null); } catch (e) {}
+    });
+    try { if (metaProp && metaProp.set) metaProp.set.call(session, null); } catch (e) {}
+  }
+  function playingNow() {
+    return [].some.call(document.querySelectorAll('video, audio'), function (m) { return !m.paused; });
+  }
   function showNowPlaying() {
     if (!owned || !nowPlaying || !metaProp || !metaProp.set) return;
     try { metaProp.set.call(session, new MediaMetadata(nowPlaying)); } catch (e) {}
@@ -147,7 +162,7 @@ export const BACKGROUND_SCRIPT = `(function () {
     MS.setActionHandler = function (action, handler) {
       if (this === session && Object.prototype.hasOwnProperty.call(mine, action)) {
         theirs[action] = handler;
-        if (owned) return;
+        if (owned || standby) return;
       }
       return setHandler.apply(this, arguments);
     };
@@ -157,20 +172,24 @@ export const BACKGROUND_SCRIPT = `(function () {
         enumerable: metaProp.enumerable,
         get: metaProp.get,
         set: function (value) {
-          if (this === session && owned && nowPlaying) return;
+          if (this === session && (standby || (owned && nowPlaying))) return;
           metaProp.set.call(this, value);
         },
       });
     }
     // Only once playing: taking the actions over before any media exists lost the lock screen card.
-    document.addEventListener('playing', function () { if (!owned) own(); }, true);
+    document.addEventListener('playing', function () { if (!owned && !standby) own(); }, true);
   }
 
   window.addEventListener('message', function (e) {
     if (e.data === 'digger:hold') heldAt = Date.now();
     else if (e.data && e.data.digger === 'nowPlaying') {
+      // A record makes this the playing player; none makes it the standby.
       nowPlaying = e.data.data || null;
-      showNowPlaying();
+      standby = !nowPlaying;
+      if (standby) release();
+      else if (owned) showNowPlaying();
+      else if (playingNow()) own();
     } else return;
     e.stopImmediatePropagation();
   }, true);
@@ -218,3 +237,6 @@ export function nowPlayingVolume(item: QueueItem | null): number | undefined {
   if (!item) return undefined;
   return { diggerNowPlaying: nowPlayingOf(item) } as unknown as number;
 }
+
+/** Sent the same way to the preloading player: it stays off the lock screen. */
+export const STANDBY_VOLUME = { diggerNowPlaying: null } as unknown as number;

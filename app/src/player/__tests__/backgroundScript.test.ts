@@ -1,5 +1,11 @@
 import type { QueueItem } from '../../model/types';
-import { BACKGROUND_SCRIPT, nowPlayingOf, nowPlayingVolume, parsePageCommand } from '../backgroundScript';
+import {
+  BACKGROUND_SCRIPT,
+  nowPlayingOf,
+  nowPlayingVolume,
+  parsePageCommand,
+  STANDBY_VOLUME,
+} from '../backgroundScript';
 
 const item: QueueItem = {
   key: '1:abc',
@@ -57,5 +63,8 @@ describe('nowPlayingVolume', () => {
   it('carries the record for the page in the volume message', () => {
     expect(nowPlayingVolume(item)).toEqual({ diggerNowPlaying: nowPlayingOf(item) });
     expect(nowPlayingVolume(null)).toBeUndefined();
+  });
+  it('tells the preloading player it has no record, so it stays off the lock screen', () => {
+    expect(STANDBY_VOLUME).toEqual({ diggerNowPlaying: null });
   });
 });
