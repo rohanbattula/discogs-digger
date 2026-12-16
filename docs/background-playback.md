@@ -240,6 +240,38 @@ advance run on React Native timers, and the seek to the start point goes to the 
 lock: A1 → A2 → B1 (a 19 s video that ended before its skim time) → C1, each starting at its skim point, every
 ~20 s.
 
+## Skip robustness
+The owner once couldn't skip at all, and it never reproduced, so every path that moves the queue was checked for
+races. The fix is structural: every load has a token (the reducer's `startCount`, never reused), the page tags each
+player state change and error with its video (`digger:state:<code>:<id>`), events about another video are dropped,
+and whatever is dispatched for a load goes through `forLoad`, which the reducer ignores once that load is over
+(`sequencing.ts`). The reducer stays the one place that decides the current item.
+
+| Case | Real bug? | Now |
+|---|---|---|
+| ENDED of the skipped track arriving after Next / skim / lock-screen Next / stall skip | Yes: moved on twice | Dropped by video; an ENDED only counts after PLAYING in the same load |
+| Error of the skipped track arriving after a skip | Yes: removed the new track and marked it "no audio" | Dropped by video; only the video that failed is flagged |
+| Stale PLAYING of the old video | Yes, minor: cleared the spinner early, counted as played | Dropped by video |
+| Position read in flight across a skip | Yes: skim saw the old track's time and could skip the new one | Reads tied to the token, one at a time |
+| Page never answers a read (player not ready, throttled) | Yes: lock-screen Previous waited for good | Reads give up after 2 s |
+| Stall timer / skim timer of an earlier load | No (already keyed), now by token as well | `forLoad` |
+| "Skip that didn't take" retry in the page | No: it always reloads the latest requested video, and a pause or swap cancels it | An error now stops it too |
+| Rapid Next / Previous / Queue taps while loading | No: each tap applies to the item current at that moment | Simulator: three Nexts within 200 ms landed three items on, one track sounding |
+| Auto-advance (ENDED) racing a manual Next | Yes when the tap landed first (see first row) | If the ENDED lands first, the tap skips the next track: it counts as two skips, by design |
+| Preload hand-over racing a second skip | No: the second skip loads on the player that took over; if it doesn't start in 1.5 s the other player loads the latest item | Test added |
+| Rows appended after Play, when another queue has started | Yes: another seller's rows were appended | Appends name their queue |
+| Queue ran out before the rest of the rows arrived | Yes: Next stopped playback for good, which looks like a failed skip | Carries on with the first row that arrives |
+| Next on the last item | Not a bug: playback stops on the last item; Play resumes it, Next does nothing more | Unchanged; there is no end-of-queue cue in the UI |
+| Every video failing | No loop: errors remove items until the queue is empty | Unchanged |
+| Every video never starting, repeat on | Yes: skipped round forever | Pauses after three in a row without a start |
+| Play after pausing a load | Yes: the stall wait kept counting while paused and skipped at once | Fresh wait on Play |
+| Controls while loading | Not disabled, on purpose: skipping a slow track is the point | Unchanged |
+| Background script's re-play during a skip | No: a new video empties the element, which clears the pending re-play | Unchanged |
+| Returning from the background mid-skip | No: the queue only takes the player's paused state when it isn't loading | Unchanged |
+
+The sequencing tests script each race with fake timers and fail without the guards. Lock-screen buttons can't be
+pressed in the simulator; they take the same path as the in-app buttons.
+
 ## Shipping it
 **Expo Go (now):** nothing beyond this branch. Publish with EAS Update as usual; runtime version policy is
 `sdkVersion`, so the update reaches Expo Go on SDK 58.
