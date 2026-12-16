@@ -33,14 +33,13 @@ import {
   type VideoFrame,
 } from './contexts';
 import type { PageCommand } from './backgroundScript';
-import { listingToQueueItems, previousAction, skimStartSeconds } from './queue';
+import { listingToQueueItems, previousAction, skimStartSeconds, stallWait } from './queue';
 import { initialPlayerState, playerReducer } from './reducer';
+import { useAppActive } from './useAppActive';
 
 const KEEP_AWAKE_TAG = 'digger-player';
 const PREFETCH_AHEAD = 2;
 const TAP_MARK = 'tap-to-audio';
-/** A video that hasn't started after this long is skipped (FR-5.8). */
-const STALL_MS = 15000;
 /** After a seek, a reported time far from the target is believed only after this long. */
 const SEEK_SETTLE_MS = 2000;
 
@@ -103,6 +102,7 @@ export function PlayerProvider({
   const eventsRef = useLatest(events);
   const skimRef = useLatest({ start: skimStartPercent, advance: skimAdvanceSeconds });
   const backgroundRef = useLatest(backgroundPlayback);
+  const appActive = useAppActive();
   const playerRef = useRef<YoutubeIframeRef | null>(null);
 
   const lastPosition = useRef(0);
@@ -177,17 +177,45 @@ export function PlayerProvider({
   }, [currentKey, state.startCount]);
 
   // A video that never starts (blocked, removed, webview stuck) is skipped
-  // after a while rather than spinning for good.
+  // after a while rather than spinning for good. The wait counts from when
+  // loading began, so leaving or coming back mid-load keeps the time spent.
+  const loadingSince = useRef(0);
+  /** When the player last reported a state: a load it answers isn't dead. */
+  const lastPlayerEvent = useRef(0);
+  useEffect(() => {
+    if (state.loading) loadingSince.current = Date.now();
+  }, [state.loading, state.startCount, currentKey]);
   useEffect(() => {
     if (!state.playing || !state.loading || !currentKey) return;
-    const id = setTimeout(() => {
+    let id: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
       const s = stateRef.current;
       if (!s.playing || !s.loading || s.items[s.index]?.key !== currentKey) return;
-      eventsRef.current?.onSkipped?.('unavailable');
-      dispatch({ type: 'next' });
-    }, STALL_MS);
+      const wait = stallWait({
+        away: !appActive && backgroundPlayback,
+        started: startedKey.current === currentKey,
+        answered: lastPlayerEvent.current >= loadingSince.current,
+        loadingForMs: Date.now() - loadingSince.current,
+      });
+      // Checked again when the short wait ends: the player may have answered since.
+      if (wait > 0) id = setTimeout(check, wait);
+      else {
+        eventsRef.current?.onSkipped?.('unavailable');
+        dispatch({ type: 'next' });
+      }
+    };
+    check();
     return () => clearTimeout(id);
-  }, [state.playing, state.loading, state.startCount, currentKey, stateRef, eventsRef]);
+  }, [
+    state.playing,
+    state.loading,
+    state.startCount,
+    currentKey,
+    appActive,
+    backgroundPlayback,
+    stateRef,
+    eventsRef,
+  ]);
 
   // FR-5.6: awake only while playing.
   useEffect(() => {
@@ -291,6 +319,7 @@ export function PlayerProvider({
         const s = stateRef.current;
         const cur = s.index >= 0 ? s.items[s.index] : undefined;
         playerState.current = event;
+        lastPlayerEvent.current = Date.now();
         const awayPlaying = backgroundRef.current && AppState.currentState !== 'active';
         switch (event) {
           case PLAYER_STATES.PLAYING:

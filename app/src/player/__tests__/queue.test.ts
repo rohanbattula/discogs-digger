@@ -12,6 +12,7 @@ import {
   reorderUpcoming,
   shuffleByRelease,
   skimStartSeconds,
+  stallWait,
 } from '../queue';
 import { keys, listing, seq } from '../__fixtures__/testListings';
 
@@ -125,6 +126,20 @@ describe('helpers', () => {
     expect(skimStartSeconds(300, 30)).toBe(90);
     expect(skimStartSeconds(0, 30)).toBe(0);
     expect(skimStartSeconds(100, 150)).toBe(100);
+  });
+  it('gives a video that never starts 15 s in front and 5 s away', () => {
+    const load = { away: false, started: false, answered: false, loadingForMs: 0 };
+    expect(stallWait(load)).toBe(15000);
+    expect(stallWait({ ...load, away: true })).toBe(5000);
+    // Leaving 3 s into a load leaves 2 s; coming back keeps the time spent.
+    expect(stallWait({ ...load, away: true, loadingForMs: 3000 })).toBe(2000);
+    expect(stallWait({ ...load, loadingForMs: 6000 })).toBe(9000);
+    expect(stallWait({ ...load, away: true, loadingForMs: 8000 })).toBe(0);
+  });
+  it('keeps the long wait away once the player answers or the track has played', () => {
+    const away = { away: true, started: false, answered: false, loadingForMs: 6000 };
+    expect(stallWait({ ...away, answered: true })).toBe(9000);
+    expect(stallWait({ ...away, started: true })).toBe(9000);
   });
   it('formats time', () => {
     expect(formatTime(187.9)).toBe('3:07');
