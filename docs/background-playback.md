@@ -198,8 +198,9 @@ the card.
 ## Preloading, gaps and skim
 **Preloading (FR-5.9).** `PlayerHost` keeps two players. While the app is in front and something is playing, the
 second one cues and buffers the next item (playing muted, so YouTube fetches it); when the queue moves on to that
-item the two swap roles and the warm one is unmuted. If it reports neither PLAYING nor BUFFERING within 1.5 s of
-the swap, the swap is abandoned and the item loads on the other player as before. Only the playing player owns the
+item the two swap roles and the warm one is unmuted. If it reports neither PLAYING nor BUFFERING for that item
+within 1.5 s of being asked to play (a pause stops the clock), the swap is abandoned and the item loads on the other
+player as before. Only the playing player owns the
 lock screen: the standby one gets a `nowPlaying: null` record, drops its media-session handlers and metadata, and
 never plays itself again from the background resume. Away from the app nothing is preloaded and nothing swaps (the
 standby's muted play would compete for the media session and WebKit won't start it anyway); track changes load on
@@ -247,6 +248,11 @@ player state change and error with its video (`digger:state:<code>:<id>`), event
 and whatever is dispatched for a load goes through `forLoad`, which the reducer ignores once that load is over
 (`sequencing.ts`). The reducer stays the one place that decides the current item.
 
+The tag is the video the embed reports, and only that. From `loadVideoById` until the embed reports the new video the
+API's video data is empty (simulator: `getVideoData().video_id` went from the old id to nothing at the call), and the
+embed's events arrive in order, so an event in that gap is about the video before: it is tagged with that one, never
+with the one asked for (`playerPageScript.ts`).
+
 | Case | Real bug? | Now |
 |---|---|---|
 | ENDED of the skipped track arriving after Next / skim / lock-screen Next / stall skip | Yes: moved on twice | Dropped by video; an ENDED only counts after PLAYING in the same load |
@@ -258,12 +264,12 @@ and whatever is dispatched for a load goes through `forLoad`, which the reducer 
 | "Skip that didn't take" retry in the page | No: it always reloads the latest requested video, and a pause or swap cancels it | An error now stops it too |
 | Rapid Next / Previous / Queue taps while loading | No: each tap applies to the item current at that moment | Simulator: three Nexts within 200 ms landed three items on, one track sounding |
 | Auto-advance (ENDED) racing a manual Next | Yes when the tap landed first (see first row) | If the ENDED lands first, the tap skips the next track: it counts as two skips, by design |
-| Preload hand-over racing a second skip | No: the second skip loads on the player that took over; if it doesn't start in 1.5 s the other player loads the latest item | Test added |
+| Preload hand-over racing a second skip | Yes (second review): the 1.5 s wait was per swap, so a skip inside it could be undone and the new track restarted on the other player | The second skip is a plain load on the player that took over and ends the wait |
 | Rows appended after Play, when another queue has started | Yes: another seller's rows were appended | Appends name their queue |
 | Queue ran out before the rest of the rows arrived | Yes: Next stopped playback for good, which looks like a failed skip | Carries on with the first row that arrives |
 | Next on the last item | Not a bug: playback stops on the last item; Play resumes it, Next does nothing more | Unchanged; there is no end-of-queue cue in the UI |
 | Every video failing | No loop: errors remove items until the queue is empty | Unchanged |
-| Every video never starting, repeat on | Yes: skipped round forever | Pauses after three in a row without a start |
+| Every video never starting | Yes with repeat on: skipped round forever | Pauses after three in a row without a start, in any queue (three dead in a row points at the connection); a skip by the user starts the count again |
 | Play after pausing a load | Yes: the stall wait kept counting while paused and skipped at once | Fresh wait on Play |
 | Controls while loading | Not disabled, on purpose: skipping a slow track is the point | Unchanged |
 | Background script's re-play during a skip | No: a new video empties the element, which clears the pending re-play | Unchanged |
@@ -271,6 +277,21 @@ and whatever is dispatched for a load goes through `forLoad`, which the reducer 
 
 The sequencing tests script each race with fake timers and fail without the guards. Lock-screen buttons can't be
 pressed in the simulator; they take the same path as the in-app buttons.
+
+### Second review
+A read-only review of the branch found eight more. Each was checked against the code and, where it could be, made
+to fail in a test first.
+
+| Finding | Real bug? | Now |
+|---|---|---|
+| A late error of A after `loadVideoById(B)` was tagged with the video asked for, so it removed B | Yes: page tests got B for A's error and ENDED, and C for A's error after A → B → C | Tagged with the video the embed held (above); a late error of A no longer stops B's retry either |
+| Pause then Play before the PAUSED report arrives: the report paused again and the Play was lost | Yes: reproduced in the simulator with reports held back 400 ms | Each Play / Pause is an intent for 3 s; a report against an intent not yet answered is taken as stale. Away, a stale PLAYING after a lock-screen pause doesn't restart either |
+| Hand-over wait: per swap not per load, other players' and videos' starts counted, gave up while paused | Yes | `HandOverWatch`: only the player that took over and its video count; a skip on it ends the wait; a pause stops the clock and Play starts a full window. Simulator, with the take-over's start dropped: a second skip 1.3 s after the swap played on that player with no restart; a pause right after the swap stayed put for 10 s and Play then started it |
+| The standby player may never learn it is standby | No: the role rides on the volume prop, which alternates between the record and the standby value on every change of role, and the library posts nothing before the player is ready and posts it again then, so the embed exists. Logs show the standby page dropping the lock screen at start and after every swap | Unchanged |
+| The dead-video count survived a skip by the user, and paused without repeat | The first, yes; the pause applies to any queue on purpose | Reset on a skip by the user |
+| Starting the same video again: if YouTube reports nothing after `seekTo(0)`, a spinner, then a stall skip | Possible, not seen: in the simulator YouTube reported BUFFERING then PLAYING after the seek, but nothing promises it | A restart from PLAYING counts as started at once; from any other state the wait is as before |
+| Lock-screen Previous waits up to 2 s for the position, then could undo a Next made meanwhile | Yes | Dropped if the track changed while waiting |
+| No tests for the hand-over or for the two above | Yes | Page-script, hand-over and intent tests |
 
 ## Shipping it
 **Expo Go (now):** nothing beyond this branch. Publish with EAS Update as usual; runtime version policy is
