@@ -34,7 +34,8 @@ import {
 } from './contexts';
 import type { PageCommand } from './backgroundScript';
 import { listingToQueueItems, previousAction, skimStartSeconds, stallWait } from './queue';
-import { initialPlayerState, playerReducer } from './reducer';
+import { initialPlayerState, playerReducer, type PlayerAction } from './reducer';
+import { initialTracker, onPlayerEvent, onStall, trackLoad, type PlayerEvent } from './sequencing';
 import { useAppActive } from './useAppActive';
 
 const KEEP_AWAKE_TAG = 'digger-player';
@@ -42,12 +43,26 @@ const PREFETCH_AHEAD = 2;
 const TAP_MARK = 'tap-to-audio';
 /** After a seek, a reported time far from the target is believed only after this long. */
 const SEEK_SETTLE_MS = 2000;
+/** A read of the player's time that takes longer is given up (the page may not answer). */
+const READ_TIMEOUT_MS = 2000;
+
+/** The player's answer, or undefined if it doesn't come in time. */
+function within<T>(p: Promise<T> | undefined, ms: number): Promise<T | undefined> {
+  if (!p) return Promise.resolve(undefined);
+  return new Promise((resolve) => {
+    const id = setTimeout(() => resolve(undefined), ms);
+    p.then(
+      (v) => (clearTimeout(id), resolve(v)),
+      () => (clearTimeout(id), resolve(undefined)),
+    );
+  });
+}
 
 /** What the persistent host (PlayerHost) needs from the provider. */
 export interface PlayerInternals {
   playerRef: React.MutableRefObject<YoutubeIframeRef | null>;
-  onChangeState(state: PLAYER_STATES): void;
-  onError(error: string): void;
+  /** A state change or error of the playing player, tagged by the page with its video. */
+  onPlayerEvent(event: PlayerEvent): void;
   /** The host reports which next video is buffered (null: none). */
   setPreloaded(videoId: string | null): void;
   /** Lock screen / Control Center next and previous, from the player page. */
@@ -110,8 +125,11 @@ export function PlayerProvider({
   const lastSeek = useRef<{ to: number; at: number } | null>(null);
   /** Position where the current track's skim window began. */
   const skimBase = useRef(0);
-  /** Key of the item whose first PLAYING has been handled. */
-  const startedKey = useRef<string | null>(null);
+  /** The current load: what player events, timers and polls are checked against. */
+  const tracker = useRef(initialTracker);
+  /** A read of the player's time in flight (one at a time: the library answers all waiters with one reply). */
+  const reading = useRef<Promise<number | undefined> | null>(null);
+  const queueSeq = useRef(0);
   const lastVideoId = useRef<string | null>(null);
   const background = useRef<{ key: string; position: number; wasPlaying: boolean } | null>(null);
   /** What the web player last reported. */
@@ -121,12 +139,18 @@ export function PlayerProvider({
 
   const getPosition = useCallback(async () => {
     const started = Date.now();
-    let t: number | undefined;
-    try {
-      t = await playerRef.current?.getCurrentTime();
-    } catch {
-      // The webview may be gone or suspended; use the last known time.
+    const token = tracker.current.load.token;
+    // The webview may be gone, suspended or not ready: then the last known time.
+    if (!reading.current) {
+      const read = within(playerRef.current?.getCurrentTime(), READ_TIMEOUT_MS);
+      reading.current = read;
+      void read.finally(() => {
+        if (reading.current === read) reading.current = null;
+      });
     }
+    let t = await reading.current;
+    // The answer is about the video that was loaded when it was asked.
+    if (tracker.current.load.token !== token) t = undefined;
     const now = Date.now();
     const sk = lastSeek.current;
     if (sk && now - sk.at < SEEK_SETTLE_MS) {
@@ -145,13 +169,7 @@ export function PlayerProvider({
     return lastPosition.current;
   }, [stateRef]);
 
-  const getDuration = useCallback(async () => {
-    try {
-      return (await playerRef.current?.getDuration()) ?? 0;
-    } catch {
-      return 0;
-    }
-  }, []);
+  const getDuration = useCallback(async () => (await within(playerRef.current?.getDuration(), READ_TIMEOUT_MS)) ?? 0, []);
 
   // A new start of the same video (jump to the current item, a record
   // repeated back to back, previous within 3 s) doesn't change videoId, so
@@ -167,41 +185,51 @@ export function PlayerProvider({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.startCount]);
 
-  // Reset per-track bookkeeping when the item changes.
+  // A new load: reset per-track bookkeeping. Before paint, so events that
+  // arrive after this commit are checked against the new load.
   const currentKey = current?.key ?? null;
-  useEffect(() => {
-    lastPosition.current = 0;
-    lastSeek.current = null;
-    skimBase.current = 0;
-    startedKey.current = null;
-  }, [currentKey, state.startCount]);
+  useLayoutEffect(() => {
+    const next = trackLoad(tracker.current, state, Date.now());
+    if (next.load !== tracker.current.load) {
+      lastPosition.current = 0;
+      lastSeek.current = null;
+      skimBase.current = 0;
+      reading.current = null;
+    }
+    tracker.current = next;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.startCount, state.queue]);
+  const run = useCallback((actions: PlayerAction[]) => actions.forEach(dispatch), []);
 
   // A video that never starts (blocked, removed, webview stuck) is skipped
   // after a while rather than spinning for good. The wait counts from when
-  // loading began, so leaving or coming back mid-load keeps the time spent.
+  // loading (with play on) began, so leaving or coming back mid-load keeps
+  // the time spent, while Play after a pause gives a fresh wait.
   const loadingSince = useRef(0);
-  /** When the player last reported a state: a load it answers isn't dead. */
-  const lastPlayerEvent = useRef(0);
   useEffect(() => {
-    if (state.loading) loadingSince.current = Date.now();
-  }, [state.loading, state.startCount, currentKey]);
+    if (state.loading && state.playing) loadingSince.current = Date.now();
+  }, [state.loading, state.playing, state.startCount]);
   useEffect(() => {
     if (!state.playing || !state.loading || !currentKey) return;
+    const token = state.startCount;
     let id: ReturnType<typeof setTimeout> | undefined;
     const check = () => {
       const s = stateRef.current;
-      if (!s.playing || !s.loading || s.items[s.index]?.key !== currentKey) return;
+      const l = tracker.current.load;
+      if (!s.playing || !s.loading || l.token !== token) return;
       const wait = stallWait({
         away: !appActive && backgroundPlayback,
-        started: startedKey.current === currentKey,
-        answered: lastPlayerEvent.current >= loadingSince.current,
+        started: l.started,
+        answered: l.answered,
         loadingForMs: Date.now() - loadingSince.current,
       });
       // Checked again when the short wait ends: the player may have answered since.
       if (wait > 0) id = setTimeout(check, wait);
       else {
-        eventsRef.current?.onSkipped?.('unavailable');
-        dispatch({ type: 'next' });
+        const r = onStall(tracker.current);
+        tracker.current = r.tracker;
+        if (r.skipped) eventsRef.current?.onSkipped?.('unavailable');
+        run(r.actions);
       }
     };
     check();
@@ -215,6 +243,7 @@ export function PlayerProvider({
     backgroundPlayback,
     stateRef,
     eventsRef,
+    run,
   ]);
 
   // FR-5.6: awake only while playing.
@@ -279,17 +308,20 @@ export function PlayerProvider({
   // Skim: move on once the window has elapsed.
   useEffect(() => {
     if (!state.skim || !state.playing || state.loading) return;
+    const token = state.startCount;
     const id = setInterval(async () => {
       const p = await getPosition();
-      if (p - skimBase.current >= skimRef.current.advance) dispatch({ type: 'next' });
+      // A read that comes back after a skip is about the track before it.
+      if (tracker.current.load.token !== token) return;
+      if (p - skimBase.current >= skimRef.current.advance) dispatch({ type: 'forLoad', load: token, action: { type: 'next' } });
     }, 1000);
     return () => clearInterval(id);
-  }, [state.skim, state.playing, state.loading, getPosition, skimRef]);
+  }, [state.skim, state.playing, state.loading, state.startCount, getPosition, skimRef]);
 
   const applySkim = useCallback(
-    async (key: string) => {
+    async (token: number) => {
       const duration = await getDuration();
-      if (stateRef.current.items[stateRef.current.index]?.key !== key) return;
+      if (tracker.current.load.token !== token) return;
       const start = skimStartSeconds(duration, skimRef.current.start);
       skimBase.current = start;
       if (start > 0) {
@@ -297,7 +329,7 @@ export function PlayerProvider({
         lastPosition.current = start;
       }
     },
-    [getDuration, stateRef, skimRef],
+    [getDuration, skimRef],
   );
 
   const goPrevious = useCallback(() => {
@@ -315,38 +347,30 @@ export function PlayerProvider({
   const internals = useMemo<PlayerInternals>(
     () => ({
       playerRef,
-      onChangeState(event) {
+      onPlayerEvent(event) {
         const s = stateRef.current;
-        const cur = s.index >= 0 ? s.items[s.index] : undefined;
-        playerState.current = event;
-        lastPlayerEvent.current = Date.now();
-        const awayPlaying = backgroundRef.current && AppState.currentState !== 'active';
-        switch (event) {
-          case PLAYER_STATES.PLAYING:
-            dispatch({ type: 'started' });
-            // Started from the lock screen or Control Center.
-            if (awayPlaying && !s.playing) dispatch({ type: 'play' });
-            if (cur && startedKey.current !== cur.key) {
-              startedKey.current = cur.key;
-              perf.measure('Tap to audio', TAP_MARK);
-              eventsRef.current?.onPlayed?.(cur.listingId, cur.video.id);
-              if (s.skim) void applySkim(cur.key);
-            }
-            break;
-          case PLAYER_STATES.PAUSED:
-            // Paused from inside the video (or by iOS) while we meant to play.
-            // Away with background play on, the page plays it again (backgroundScript).
-            if (s.playing && !s.loading && !background.current && !awayPlaying) dispatch({ type: 'pause' });
-            break;
-          case PLAYER_STATES.BUFFERING:
-            dispatch({ type: 'buffering' });
-            break;
-          case PLAYER_STATES.ENDED:
-            dispatch({ type: 'next' });
-            break;
-          default:
-            break;
+        const r = onPlayerEvent(tracker.current, event, {
+          s,
+          away: backgroundRef.current && AppState.currentState !== 'active',
+          held: background.current !== null,
+        });
+        if (!r.accepted) return;
+        tracker.current = r.tracker;
+        const l = r.tracker.load;
+        if (event.type === 'state') playerState.current = event.state;
+        if (r.firstPlay) {
+          perf.measure('Tap to audio', TAP_MARK);
+          const cur = s.items.find((i) => i.key === l.key);
+          if (cur) eventsRef.current?.onPlayed?.(cur.listingId, cur.video.id);
+          if (s.skim) void applySkim(l.token);
         }
+        if (r.unplayable) {
+          // FR-5.8: skip it, tell the owner of the data, tell the toast.
+          const cur = s.items.find((i) => i.key === l.key);
+          if (cur) eventsRef.current?.onUnplayable?.(cur.listingId, cur.video.id);
+          eventsRef.current?.onSkipped?.('unavailable');
+        }
+        run(r.actions);
       },
       setPreloaded,
       onPageCommand(command) {
@@ -357,23 +381,16 @@ export function PlayerProvider({
         // The time is only polled while the app is in front: read it first.
         else void getPosition().finally(goPrevious);
       },
-      onError() {
-        const s = stateRef.current;
-        const cur = s.index >= 0 ? s.items[s.index] : undefined;
-        if (!cur) return;
-        // FR-5.8: skip it, tell the owner of the data, tell the toast.
-        eventsRef.current?.onUnplayable?.(cur.listingId, cur.video.id);
-        eventsRef.current?.onSkipped?.('unavailable');
-        dispatch({ type: 'remove', key: cur.key });
-      },
     }),
-    [applySkim, eventsRef, stateRef, backgroundRef, getPosition, goPrevious],
+    [applySkim, eventsRef, stateRef, backgroundRef, getPosition, goPrevious, run],
   );
 
   const actions = useMemo<PlayerActions>(() => {
     const playQueue: PlayerActions['playQueue'] = (items, options) => {
       perf.mark(TAP_MARK);
+      const queue = ++queueSeq.current;
       dispatch({
+        queue,
         type: 'load',
         items,
         startKey: options?.startKey,
@@ -381,13 +398,14 @@ export function PlayerProvider({
         skim: skimDefaultRef.current,
         source: options?.source,
       });
+      return queue;
     };
     return {
       playQueue,
-      appendQueue: (items) => dispatch({ type: 'append', items }),
-      playListing: (listing) => playQueue(listingToQueueItems(listing), { shuffle: false }),
+      appendQueue: (items, queue) => dispatch({ type: 'append', items, queue }),
+      playListing: (listing) => void playQueue(listingToQueueItems(listing), { shuffle: false }),
       playVideo: (listing, videoId) =>
-        playQueue(listingToQueueItems(listing), { shuffle: false, startKey: `${listing.id}:${videoId}` }),
+        void playQueue(listingToQueueItems(listing), { shuffle: false, startKey: `${listing.id}:${videoId}` }),
       play: () => dispatch({ type: 'play' }),
       pause: () => dispatch({ type: 'pause' }),
       toggle: () => dispatch({ type: stateRef.current.playing ? 'pause' : 'play' }),

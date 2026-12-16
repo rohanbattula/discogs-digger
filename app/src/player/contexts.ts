@@ -34,9 +34,11 @@ export interface VideoFrame {
 
 /** Stable: the functions never change, so command-only components don't re-render. */
 export interface PlayerActions {
-  playQueue(items: QueueItem[], options?: PlayOptions): void;
+  /** Returns the new queue's id, for appendQueue. */
+  playQueue(items: QueueItem[], options?: PlayOptions): number;
   /** Adds items to the end of the queue that is playing (no-op when nothing is queued). */
-  appendQueue(items: QueueItem[]): void;
+  /** Adds items at the end; with `queue`, only if that queue is still the one playing. */
+  appendQueue(items: QueueItem[], queue?: number): void;
   /** All videos of one listing, in order. */
   playListing(listing: Listing): void;
   /** One listing's videos, starting at the given video. */

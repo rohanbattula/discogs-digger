@@ -27,6 +27,7 @@ import {
   STANDBY_VOLUME,
 } from "./backgroundScript";
 import { PlayerInternalsContext } from "./PlayerProvider";
+import { parsePlayerEvent, type PlayerEvent } from "./sequencing";
 import {
   abandonSwap,
   assignSlots,
@@ -61,7 +62,11 @@ const PARAMS = {
  * Where audible starts work (a device) it does nothing.
  *
  * The same check makes sure a skip took: if the player still holds another
- * video 1.5 s after loadVideoById, the load is sent again.
+ * video 1.5 s after loadVideoById, the load is sent again. An error stops it.
+ *
+ * Every state change and error is also reported with the video it is about
+ * (`digger:state:<code>:<id>`, `digger:error:<code>:<id>`), so the app can
+ * drop what an earlier video says after a skip (sequencing.ts).
  */
 const PLAYER_PAGE_SCRIPT = `(function () {
   // pending: unmute once PLAYING; guarded: a muted restart is under way.
@@ -76,6 +81,11 @@ const PLAYER_PAGE_SCRIPT = `(function () {
     p[name] = fn;
   }
   function raw(p, name) { return p[name].raw || p[name]; }
+  function tell(m) {
+    try {
+      window.ReactNativeWebView.postMessage(JSON.stringify({ eventType: 'playerQualityChange', data: 'digger:' + m }));
+    } catch (e) {}
+  }
   var tries = 0, wanted = null;
   function loaded(p) {
     try {
@@ -126,6 +136,7 @@ const PLAYER_PAGE_SCRIPT = `(function () {
     if (!listening) {
       listening = true;
       p.addEventListener('onStateChange', function (e) {
+        tell('state:' + e.data + ':' + (loaded(p) || ''));
         // The old video may still report PLAYING while the new one loads.
         if (e.data === 1 && (!wanted || loaded(p) === wanted)) clearTimeout(timer);
         if (e.data === 1 && pending && wantSound) {
@@ -139,6 +150,10 @@ const PLAYER_PAGE_SCRIPT = `(function () {
           };
           setTimeout(unmute, 300);
         }
+      });
+      p.addEventListener('onError', function (e) {
+        clearTimeout(timer);
+        tell('error:' + e.data + ':' + (wanted || loaded(p) || ''));
       });
     }
   }
@@ -158,6 +173,7 @@ const PLAYER_PAGE_SCRIPT = `(function () {
     var name, p = window.player;
     try { name = JSON.parse(e.data).eventName; } catch (err) { return; }
     if (!p || typeof p.playVideo !== 'function') return;
+    patch(p);
     if (name === 'playVideo') { if (hasVideo(p)) p.playVideo(); watch(); }
     else if (name === 'pauseVideo') p.pauseVideo();
     else if (name === 'muteVideo') p.mute();
@@ -234,17 +250,18 @@ export const PlayerHost = memo(function PlayerHost() {
     }, HANDOVER_MS);
     return () => clearTimeout(id);
   }, [slots.active]);
-  const onChangeState = internals?.onChangeState;
-  const onActiveState = useCallback(
-    (state: PLAYER_STATES) => {
+  const onPlayerEvent = internals?.onPlayerEvent;
+  const onActiveEvent = useCallback(
+    (ev: PlayerEvent) => {
       if (
-        state === PLAYER_STATES.PLAYING ||
-        state === PLAYER_STATES.BUFFERING
+        ev.type === "state" &&
+        (ev.state === PLAYER_STATES.PLAYING ||
+          ev.state === PLAYER_STATES.BUFFERING)
       )
         handedOver.current = true;
-      onChangeState?.(state);
+      onPlayerEvent?.(ev);
     },
-    [onChangeState],
+    [onPlayerEvent],
   );
 
   const playerRef = internals?.playerRef;
@@ -259,19 +276,14 @@ export const PlayerHost = memo(function PlayerHost() {
     slots.phase[standby] === "warm" ? slots.vid[standby] : null;
   useEffect(() => setPreloaded?.(preloadedId), [setPreloaded, preloadedId]);
 
-  const onStandbyState = useCallback(
-    (slot: 0 | 1, vid: string | null, state: PLAYER_STATES) => {
-      if (state !== PLAYER_STATES.PLAYING || !vid) return;
-      // Its old video can report PLAYING too: only the awaited one counts.
-      void refs[slot].current
-        ?.getVideoUrl()
-        .then((url) => {
-          if (typeof url === "string" && url.includes(vid))
-            setStored((s) => markWarm(s, slot));
-        })
-        .catch(() => {});
+  const onStandbyEvent = useCallback(
+    (slot: 0 | 1, vid: string | null, ev: PlayerEvent) => {
+      // Its old video can still report: only the awaited one counts.
+      if (!vid || ev.videoId !== vid) return;
+      if (ev.type === "error") setStored((s) => markFailed(s, slot));
+      else if (ev.state === PLAYER_STATES.PLAYING)
+        setStored((s) => markWarm(s, slot));
     },
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
 
@@ -302,6 +314,15 @@ export const PlayerHost = memo(function PlayerHost() {
         }
       : { left: 0, bottom: 0, width: HIDDEN_SIZE, height: HIDDEN_SIZE };
     const vid = slots.vid[i];
+    // Player events come tagged with their video (PLAYER_PAGE_SCRIPT), on
+    // the same channel as the lock screen's commands.
+    const onPageData = (d: unknown) => {
+      const ev = parsePlayerEvent(d);
+      if (!ev) {
+        if (active) onPageMessage(d);
+      } else if (active) onActiveEvent(ev);
+      else onStandbyEvent(i, vid, ev);
+    };
     return (
       <View
         key={i}
@@ -318,20 +339,10 @@ export const PlayerHost = memo(function PlayerHost() {
           }
           mute={!active}
           volume={active ? nowPlaying : STANDBY_VOLUME}
-          onChangeState={
-            active
-              ? onActiveState
-              : (st: PLAYER_STATES) => onStandbyState(i, vid, st)
-          }
-          onError={
-            active
-              ? internals.onError
-              : () => setStored((s) => markFailed(s, i))
-          }
           initialPlayerParams={PARAMS}
           forceAndroidAutoplay
           webViewProps={WEB_VIEW_PROPS}
-          onPlaybackQualityChange={active ? onPageMessage : undefined}
+          onPlaybackQualityChange={onPageData}
         />
         {showing ? (
           <Pressable

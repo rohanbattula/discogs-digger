@@ -132,4 +132,61 @@ describe('playerReducer', () => {
     expect(s).toMatchObject({ index: 0, playing: true });
     expect(run(initialPlayerState, { type: 'append', items: more }).items).toEqual([]);
   });
+
+  it('additions meant for an earlier queue are dropped', () => {
+    const first = listingsToQueue([listing(1, ['a1'])]);
+    const other = listingsToQueue([listing(9, ['z1'])]);
+    const s = run(
+      initialPlayerState,
+      { type: 'load', items: first, shuffle: false, queue: 1 },
+      { type: 'load', items: other, shuffle: false, queue: 2 },
+      { type: 'append', items: listingsToQueue([listing(2, ['b1'])]), queue: 1 },
+    );
+    expect(keys(s.items)).toEqual(['9:z1']);
+  });
+
+  it('a queue that ran out carries on when more items arrive', () => {
+    const first = listingsToQueue([listing(1, ['a1'])]);
+    const ended = run(initialPlayerState, { type: 'load', items: first, shuffle: false, queue: 1 }, { type: 'next' });
+    expect(ended).toMatchObject({ playing: false, atEnd: true, index: 0 });
+    const s = run(ended, { type: 'append', items: listingsToQueue([listing(2, ['b1'])]), queue: 1 });
+    expect(s).toMatchObject({ index: 1, playing: true, loading: true, atEnd: false });
+    expect(s.startCount).toBe(ended.startCount + 1);
+    // Paused by the user at the end: an addition doesn't start it.
+    const paused = run(ended, { type: 'pause' }, { type: 'append', items: listingsToQueue([listing(2, ['b1'])]) });
+    expect(paused).toMatchObject({ index: 0, playing: false });
+  });
+
+  it('play at the end plays the last item again', () => {
+    const s = run(loaded, { type: 'goto', index: 5 }, { type: 'next' }, { type: 'play' });
+    expect(s).toMatchObject({ index: 5, playing: true, atEnd: false });
+  });
+
+  it('applies forLoad only while that load is current', () => {
+    const token = loaded.startCount;
+    expect(run(loaded, { type: 'forLoad', load: token, action: { type: 'next' } }).index).toBe(1);
+    const moved = run(loaded, { type: 'next' });
+    expect(run(moved, { type: 'forLoad', load: token, action: { type: 'next' } })).toBe(moved);
+  });
+
+  it('never reuses a load token, across clear and a new queue', () => {
+    const tokens = new Set<number>();
+    let s = loaded;
+    for (const a of [
+      { type: 'next' },
+      { type: 'remove', key: '1:a2' },
+      { type: 'removeRelease', releaseId: 20 },
+      { type: 'clear' },
+      { type: 'load', items, shuffle: false },
+      { type: 'goto', index: 5 },
+      { type: 'remove', key: '3:c1' },
+    ] as PlayerAction[]) {
+      tokens.add(s.startCount);
+      const before = s;
+      s = playerReducer(s, a);
+      // Whenever the current item changes, so does the token.
+      if (before.items[before.index]?.key !== s.items[s.index]?.key) expect(s.startCount).not.toBe(before.startCount);
+    }
+    expect(tokens.has(s.startCount)).toBe(false);
+  });
 });

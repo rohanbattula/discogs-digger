@@ -57,4 +57,16 @@ describe("slots", () => {
     // Nothing warm: the next skip loads on the playing player.
     expect(assignSlots(s, "c", null, true).active).toBe(0);
   });
+
+  it("a second skip during the hand-over loads on the new player, and the fallback carries it", () => {
+    const warm = markWarm(assignSlots(initialSlots, "a", "b", true), 1);
+    const swapped = assignSlots(warm, "b", null, true);
+    expect(swapped.active).toBe(1);
+    // Next again before b has started: c goes to the player that took over.
+    const again = assignSlots(swapped, "c", null, true);
+    expect(again).toMatchObject({ active: 1, vid: ["a", "c"] });
+    // That player doesn't start in time: the other one loads c, not b.
+    const back = abandonSwap(again);
+    expect(back).toEqual({ active: 0, vid: ["c", "c"], phase: ["idle", "idle"] });
+  });
 });
