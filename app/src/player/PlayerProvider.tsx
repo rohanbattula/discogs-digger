@@ -40,6 +40,8 @@ const PREFETCH_AHEAD = 2;
 const TAP_MARK = 'tap-to-audio';
 /** A video that hasn't started after this long is skipped (FR-5.8). */
 const STALL_MS = 15000;
+/** After a seek, a reported time far from the target is believed only after this long. */
+const SEEK_SETTLE_MS = 2000;
 
 /** What the persistent host (PlayerHost) needs from the provider. */
 export interface PlayerInternals {
@@ -97,6 +99,8 @@ export function PlayerProvider({
   const playerRef = useRef<YoutubeIframeRef | null>(null);
 
   const lastPosition = useRef(0);
+  /** The latest seek, so a read of the player that predates it isn't believed. */
+  const lastSeek = useRef<{ to: number; at: number } | null>(null);
   /** Position where the current track's skim window began. */
   const skimBase = useRef(0);
   /** Key of the item whose first PLAYING has been handled. */
@@ -107,14 +111,30 @@ export function PlayerProvider({
   const current = state.index >= 0 ? (state.items[state.index] ?? null) : null;
 
   const getPosition = useCallback(async () => {
+    const started = Date.now();
+    let t: number | undefined;
     try {
-      const t = await playerRef.current?.getCurrentTime();
-      if (typeof t === 'number' && Number.isFinite(t)) lastPosition.current = t;
+      t = await playerRef.current?.getCurrentTime();
     } catch {
       // The webview may be gone or suspended; use the last known time.
     }
+    const now = Date.now();
+    const sk = lastSeek.current;
+    if (sk && now - sk.at < SEEK_SETTLE_MS) {
+      // Just sought: the player may still report the old time (or the read
+      // began before the seek). Until it catches up, count on from the target.
+      const s = stateRef.current;
+      const est = sk.to + (s.playing && !s.loading ? (now - sk.at) / 1000 : 0);
+      const read = typeof t === 'number' && Number.isFinite(t) ? t : null;
+      if (sk.at > started || read === null || Math.abs(read - est) > 1.5) {
+        lastPosition.current = est;
+        return est;
+      }
+      lastSeek.current = null;
+    }
+    if (typeof t === 'number' && Number.isFinite(t)) lastPosition.current = t;
     return lastPosition.current;
-  }, []);
+  }, [stateRef]);
 
   const getDuration = useCallback(async () => {
     try {
@@ -142,6 +162,7 @@ export function PlayerProvider({
   const currentKey = current?.key ?? null;
   useEffect(() => {
     lastPosition.current = 0;
+    lastSeek.current = null;
     skimBase.current = 0;
     startedKey.current = null;
   }, [currentKey, state.startCount]);
@@ -303,20 +324,20 @@ export function PlayerProvider({
       },
       previous: () => {
         buzz();
-        void getPosition().then((p) => {
-          const s = stateRef.current;
-          const r = previousAction(s.index, p);
-          if (r.type === 'restart') {
-            playerRef.current?.seekTo(0, true);
-            lastPosition.current = 0;
-            skimBase.current = 0;
-            dispatch({ type: 'play' });
-          } else dispatch({ type: 'goto', index: r.index });
-        });
+        // From the last polled time: asking the web player first made a tap wait on it.
+        const r = previousAction(stateRef.current.index, lastPosition.current);
+        if (r.type === 'restart') {
+          playerRef.current?.seekTo(0, true);
+          lastPosition.current = 0;
+          lastSeek.current = { to: 0, at: Date.now() };
+          skimBase.current = 0;
+          dispatch({ type: 'play' });
+        } else dispatch({ type: 'goto', index: r.index });
       },
       seek: (seconds) => {
         playerRef.current?.seekTo(seconds, true);
         lastPosition.current = seconds;
+        lastSeek.current = { to: seconds, at: Date.now() };
         skimBase.current = seconds;
       },
       jumpTo: (key) => {

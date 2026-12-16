@@ -26,6 +26,8 @@ export function ScreenShell({ title, right, children }: Props) {
       <ScrollView
         style={{ flex: 1 }}
         contentInsetAdjustmentBehavior="never"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         onScroll={onScroll}
         scrollEventThrottle={16}
         contentContainerStyle={{

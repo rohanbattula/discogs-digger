@@ -210,19 +210,26 @@ export default function NowPlaying() {
 
       <View style={styles.transport}>
         <Control icon="play-skip-back" label="Previous" onPress={a.previous} testID="now-playing-previous" />
-        <Pressable
-          onPress={a.toggle}
-          testID="now-playing-toggle"
-          accessibilityRole="button"
-          accessibilityLabel={playing ? 'Pause' : 'Play'}
-          style={styles.playBtn}
-        >
-          {spinning ? (
-            <ActivityIndicator color={colors.bg} />
-          ) : (
-            <Ionicons name={playing ? 'pause' : 'play'} size={30} color={colors.bg} />
-          )}
-        </Pressable>
+        <View style={styles.column}>
+          <Pressable
+            onPress={a.toggle}
+            testID="now-playing-toggle"
+            accessibilityRole="button"
+            accessibilityLabel={playing ? 'Pause' : 'Play'}
+            style={styles.playSlot}
+          >
+            <View style={styles.playBtn}>
+              {spinning ? (
+                <ActivityIndicator color={colors.bg} />
+              ) : (
+                <Ionicons name={playing ? 'pause' : 'play'} size={30} color={colors.bg} />
+              )}
+            </View>
+          </Pressable>
+          <Text style={styles.controlLabel} numberOfLines={1} maxFontSizeMultiplier={1.2}>
+            {playing ? 'Pause' : 'Play'}
+          </Text>
+        </View>
         <Control icon="play-forward" label="Next track" onPress={a.next} testID="now-playing-next-track" />
         <Control
           icon="play-skip-forward"
@@ -280,14 +287,16 @@ function Control({
   testID: string;
 }) {
   return (
-    <Pressable
-      onPress={onPress}
-      testID={testID}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      style={styles.control}
-    >
-      <Ionicons name={icon} size={30} color={accent ? colors.accent : colors.text} />
+    <View style={[styles.column, accent ? { width: 82 } : null]}>
+      <Pressable
+        onPress={onPress}
+        testID={testID}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={styles.playSlot}
+      >
+        <Ionicons name={icon} size={30} color={accent ? colors.accent : colors.text} />
+      </Pressable>
       <Text
         style={[styles.controlLabel, accent ? { color: colors.accent, fontWeight: '600' } : null]}
         numberOfLines={1}
@@ -295,7 +304,7 @@ function Control({
       >
         {label}
       </Text>
-    </Pressable>
+    </View>
   );
 }
 
@@ -321,8 +330,10 @@ const styles = StyleSheet.create({
   artistLine: { ...type.body, color: colors.text, opacity: 0.8 },
   meta: { ...type.caption, color: colors.secondary, marginTop: 2 },
   transport: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: spacing.sm },
-  control: { width: 76, alignItems: 'center', minHeight: 64 },
-  controlLabel: { ...type.caption, color: colors.secondary, marginTop: 2 },
+  column: { width: 70, alignItems: 'center' },
+  // Every control's icon (or the play circle) is centred in the same 64pt square.
+  playSlot: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
+  controlLabel: { ...type.caption, color: colors.secondary },
   playBtn: {
     width: 64,
     height: 64,
