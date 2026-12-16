@@ -46,7 +46,7 @@ import { useData } from '../../sellers/SellersContext';
 import { SellerSyncHeader } from '../../sellers/SellerSyncHeader';
 import { sellerHeaderLine } from '../../sellers/format';
 import { colors, layout, spacing, type } from '../../theme/tokens';
-import { EmptyState, FullScreenError, UpdatingNote, useBanner, useBannerInset, useDelayedFlag, useToast } from '../../ui';
+import { EmptyState, FullScreenError, UpdatingNote, BannerSlot, useBanner, useDelayedFlag, useToast } from '../../ui';
 import { releaseQuery } from '../../ui/release';
 
 type Mode = 'list' | 'grid';
@@ -55,6 +55,8 @@ type Mode = 'list' | 'grid';
 const PLAY_FIRST = 20;
 /** How many listings without release details a filter may look up on its own. */
 const FILTER_LOOKUP_CAP = 60;
+/** How long "Styles still loading" stays up; lookups for releases off the catalog can run for minutes. */
+const LOOKUP_BANNER_MS = 5000;
 const VIEWABILITY = { itemVisiblePercentThreshold: 30, minimumViewTime: 150 } as const;
 
 /** Skim on or off for what plays next (Main.dc.html). Its own component so play state changes re-render only this. */
@@ -73,7 +75,6 @@ export default function SellerScreen() {
   const { client } = useAuth();
   const queryClient = useQueryClient();
   const banner = useBanner();
-  const bannerInset = useBannerInset();
   const toast = useToast();
 
   const seller = useSeller(username);
@@ -182,7 +183,7 @@ export default function SellerScreen() {
     const cappedId = `capped:${username}`;
     const limitedId = `limited:${username}`;
     if (capped) banner.show({ id: cappedId, message: 'Showing the newest 10,000 listings' });
-    if (limited) banner.show({ id: limitedId, message: 'Styles still loading' });
+    if (limited) banner.show({ id: limitedId, message: 'Styles still loading', autoHideMs: LOOKUP_BANNER_MS });
     return () => {
       banner.dismiss(cappedId);
       banner.dismiss(limitedId);
@@ -419,7 +420,7 @@ export default function SellerScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, flexDirection: 'row', alignItems: 'center', marginBottom: bannerInset }}>
+      <View style={{ paddingHorizontal: spacing.xl, paddingTop: spacing.sm, flexDirection: 'row', alignItems: 'center' }}>
         <BackButton testID="seller-back" onPress={() => router.back()} />
         <Text
           accessibilityRole="header"
@@ -441,6 +442,7 @@ export default function SellerScreen() {
           </Pressable>
         ) : null}
       </View>
+      <BannerSlot style={{ paddingHorizontal: spacing.lg, paddingBottom: spacing.sm }} />
       {firstSyncFailed ? (
         <FullScreenError
           title="Couldn't load this seller's records"

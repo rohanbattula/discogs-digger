@@ -13,7 +13,6 @@ import { useWantlist } from '../../ui/useWantlist';
 import { convert } from '../../fx/rates';
 import { useFx } from '../../fx';
 import type { Listing } from '../../model/types';
-import { perf } from '../../perf/perf';
 import { useRenderTiming } from '../../perf/useRenderTiming';
 import { colors, layout, spacing, type } from '../../theme/tokens';
 import { FullScreenError } from '../../ui/FullScreenError';
@@ -68,7 +67,7 @@ export default function ReleaseScreen() {
     ...base,
     enabled: valid,
     // TanStack's signal cancels the request when the screen closes (NFR-11).
-    queryFn: (ctx) => perf.time(`GET /releases/${releaseId}`, 'fetch', () => base.queryFn({ signal: ctx.signal })),
+    queryFn: (ctx) => base.queryFn({ signal: ctx.signal }),
   });
   const { currency, rates } = useFx();
   const copies = useReleaseListings(releaseId);

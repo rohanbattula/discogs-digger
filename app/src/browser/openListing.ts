@@ -1,7 +1,15 @@
 import * as WebBrowser from 'expo-web-browser';
 import type { useRouter } from 'expo-router';
 
+import { perf } from '../perf/perf';
 import { listingUrl } from './urls';
+
+const BUY_MARK = 'buy-tap';
+
+/** Starts the Buy handoff clock (NFR-8.6); `openListing` stops it. */
+export function markBuyTap(): void {
+  perf.mark(BUY_MARK);
+}
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -14,8 +22,10 @@ export function openListing(router: Router, listingId: number, where: 'builtin' 
     const url = listingUrl(String(listingId));
     if (url) {
       void WebBrowser.openBrowserAsync(url);
+      perf.measure('Buy handoff', BUY_MARK);
       return;
     }
   }
   router.push({ pathname: '/buy/[listingId]', params: { listingId: String(listingId) } });
+  perf.measure('Buy handoff', BUY_MARK);
 }

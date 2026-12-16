@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
-import { FlatList, Pressable, Text, TextInput, View } from 'react-native';
+import { FlatList, Keyboard, Pressable, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { convert, formatConverted, formatPrice } from '../../fx/rates';
@@ -119,6 +119,8 @@ export default function Search() {
         accessibilityLabel={`${h.artist}, ${h.title}`}
         onPressIn={() => prefetch(h.releaseId)}
         onPress={() => {
+          // The list keeps taps while the keyboard is up ("handled"), so close it here.
+          Keyboard.dismiss();
           remember();
           router.push({ pathname: '/release/[id]', params: { id: String(h.releaseId) } });
         }}
@@ -148,7 +150,10 @@ export default function Search() {
           seller={c.seller}
           price={formatConverted(c.price, c.currency, currency, rates) + (c.currency.toUpperCase() === currency.toUpperCase() ? '' : ` (${formatPrice(c.price, c.currency)})`)}
           cond={[c.mediaCondition, c.sleeveCondition].filter(Boolean).join(' / ')}
-          onBuy={() => buy(c.id)}
+          onBuy={() => {
+            Keyboard.dismiss();
+            buy(c.id);
+          }}
         />
       ))}
     </View>

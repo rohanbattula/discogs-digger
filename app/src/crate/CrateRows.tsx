@@ -95,9 +95,24 @@ export function CrateRow({
           <Text numberOfLines={1} style={[type.secondary, { color: colors.secondary }]}>
             {showSeller ? `${l.artist} · ${item.seller}` : l.artist}
           </Text>
-          <Text numberOfLines={1} style={[type.caption, { color: unavailable ? colors.warning : colors.tertiary }]}>
-            {unavailable ? status : [cond, native, converted].filter(Boolean).join(' · ')}
-          </Text>
+          {unavailable ? (
+            <Text numberOfLines={1} style={[type.caption, { color: colors.warning }]}>
+              {status}
+            </Text>
+          ) : (
+            // Prices keep their full width; the condition is what gives way when the line is short.
+            <View style={{ flexDirection: 'row' }}>
+              {!!cond && (
+                <Text numberOfLines={1} style={[type.caption, { color: colors.tertiary, flexShrink: 1 }]}>
+                  {cond}
+                  {' · '}
+                </Text>
+              )}
+              <Text style={[type.caption, { color: colors.tertiary, flexShrink: 0 }]}>
+                {[native, converted].filter(Boolean).join(' · ')}
+              </Text>
+            </View>
+          )}
         </View>
       </Pressable>
       {!unavailable && <SmallButton label="Buy" tone="accent" a11y={`Buy ${l.title}`} onPress={onBuy} />}

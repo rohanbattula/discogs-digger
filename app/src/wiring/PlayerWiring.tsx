@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
-import { openListing } from '../browser/openListing';
+import { markBuyTap, openListing } from '../browser/openListing';
 import { PlayerProvider, useCurrentListingId, usePlayerActions } from '../player';
 import { useData } from '../sellers/SellersContext';
 import { useSettings } from '../settings/SettingsProvider';
@@ -90,7 +90,10 @@ export function PlayerWiring({ children }: { children: ReactNode }) {
       createTriage({
         store,
         liked,
-        checkStatus: (id) => checkIfGone(store, client, id),
+        checkStatus: (id) => {
+          markBuyTap(); // The status check is the first step of Buy.
+          return checkIfGone(store, client, id);
+        },
         openBuy: (id) => openListing(router, id, openListingsIn),
         skipRelease: (id) => skip.run(id),
         toast: (text, action) => toast.show(text, { action }),

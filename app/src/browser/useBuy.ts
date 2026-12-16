@@ -2,13 +2,12 @@ import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
 
 import { useAuth } from '../auth/AuthContext';
-import { perf } from '../perf/perf';
 import { useData } from '../sellers/SellersContext';
 import { useSettings } from '../settings/SettingsProvider';
 import { checkIfGone } from '../sync/status';
 import { useToast } from '../ui/ToastProvider';
 import { SOLD_TEXT } from '../wiring/triage';
-import { openListing } from './openListing';
+import { markBuyTap, openListing } from './openListing';
 
 /**
  * Buy for the screens (FR-6.4): the gated status check first, so a record
@@ -25,7 +24,7 @@ export function useBuy(): (listingId: number) => void {
   const where = settings.openListingsIn;
   return useCallback(
     (listingId: number) => {
-      const start = Date.now();
+      markBuyTap();
       void (async () => {
         let status: Awaited<ReturnType<typeof checkIfGone>> = null;
         try {
@@ -38,7 +37,6 @@ export function useBuy(): (listingId: number) => void {
           return;
         }
         openListing(router, listingId, where);
-        perf.record('Buy handoff', Date.now() - start);
       })();
     },
     [router, store, client, where, toast],

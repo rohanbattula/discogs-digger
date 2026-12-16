@@ -3,7 +3,7 @@ import { BlurView } from 'expo-blur';
 import { Image } from 'expo-image';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Animated, PanResponder, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -41,22 +41,29 @@ export function MiniPlayerSlot() {
     openRef.current = open;
   });
 
+  // The bar follows the finger up; past a distance or on a flick it opens Now Playing, else it springs back.
+  // (Expo Router's card presentation has no interactive push, so the sheet itself can't track the drag.)
+  const [lift] = useState(() => new Animated.Value(0));
   // Handlers run on touch, not during render; they read refs only then.
   // eslint-disable-next-line react-hooks/refs
-  const [pan] = useState(() =>
-    PanResponder.create({
+  const [pan] = useState(() => {
+    const snapBack = () => Animated.spring(lift, { toValue: 0, useNativeDriver: true, bounciness: 0 }).start();
+    return PanResponder.create({
       onMoveShouldSetPanResponder: (_e, g) => g.dy < -8 && Math.abs(g.dy) > Math.abs(g.dx),
+      onPanResponderMove: (_e, g) => lift.setValue(Math.max(-OPEN_LIFT_MAX, Math.min(0, g.dy))),
       onPanResponderRelease: (_e, g) => {
-        if (g.dy < -30) openRef.current();
+        if (g.dy < -OPEN_DISTANCE || g.vy < -OPEN_FLICK) openRef.current();
+        snapBack(); // Now Playing covers the bar as it opens, so it settles back out of sight.
       },
-    }),
-  );
+      onPanResponderTerminate: snapBack,
+    });
+  });
 
   if (!current || place === 'hidden') return null;
   const bottom = place === 'tabs' ? layout.tabBarHeight + spacing.sm : Math.max(insets.bottom, spacing.sm);
 
   return (
-    <View style={[styles.wrap, { bottom }]} pointerEvents="box-none" testID="mini-player">
+    <Animated.View style={[styles.wrap, { bottom, transform: [{ translateY: lift }] }]} pointerEvents="box-none" testID="mini-player">
       <View style={styles.bar}>
         <BlurView intensity={40} tint="dark" style={StyleSheet.absoluteFill} />
         <View style={[StyleSheet.absoluteFill, styles.tint]} />
@@ -105,9 +112,14 @@ export function MiniPlayerSlot() {
         </Pressable>
         <Progress />
       </View>
-    </View>
+    </Animated.View>
   );
 }
+
+/** Drag distance (pt) that opens Now Playing on release, the speed (pt/ms) of a flick that does, and how far the bar follows. */
+const OPEN_DISTANCE = 60;
+const OPEN_FLICK = 0.5;
+const OPEN_LIFT_MAX = 140;
 
 const styles = StyleSheet.create({
   wrap: {
