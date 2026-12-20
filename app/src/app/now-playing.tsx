@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFx } from '../fx';
+import { styleChips } from '../listings/format';
 import { ArtworkBackdrop } from '../player/ArtworkBackdrop';
 import { usePlayerActions, usePlayerState, useTriage } from '../player/contexts';
 import { releaseLine, sellerLine } from '../player/format';
@@ -142,6 +143,7 @@ export default function NowPlaying() {
 
   const spinning = loading && playing;
   const source = state.source ?? current.seller;
+  const styleNames = listing ? styleChips(listing, Infinity) : [];
 
   return (
     <View style={[styles.root, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.md }]}>
@@ -204,6 +206,23 @@ export default function NowPlaying() {
             {sellerLine(current, fx.currency, fx.rates)}
           </Text>
         </>
+        {styleNames.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chips}
+            testID="now-playing-styles"
+          >
+            {styleNames.map((s) => (
+              <View key={s} style={styles.chip}>
+                <Text numberOfLines={1} style={styles.chipText}>
+                  {s}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
       </View>
 
       <ScrubBar trackLabel={`${current.trackIndex + 1} of ${current.trackCount}`} enabled={focused} />
@@ -328,6 +347,10 @@ const styles = StyleSheet.create({
   text: { minHeight: 92, marginTop: spacing.md, justifyContent: 'flex-start' },
   trackLine: { fontSize: 20, lineHeight: 26, fontWeight: '600', color: colors.text },
   artistLine: { ...type.body, color: colors.text, opacity: 0.8 },
+  chipScroll: { flexGrow: 0, marginTop: spacing.sm },
+  chips: { gap: 6, alignItems: 'center' },
+  chip: { paddingHorizontal: 8, height: 20, borderRadius: radii.chip, backgroundColor: colors.raised, justifyContent: 'center' },
+  chipText: { ...type.tabLabel, color: colors.secondary },
   meta: { ...type.caption, color: colors.secondary, marginTop: 2 },
   transport: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: spacing.sm },
   column: { width: 70, alignItems: 'center' },
