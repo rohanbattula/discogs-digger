@@ -28,7 +28,7 @@ describe('parseSettings', () => {
       skimByDefault: false,
       keepAwake: true,
       backgroundPlayback: true,
-      openListingsIn: 'builtin',
+      openListingsIn: 'safari',
     });
   });
   it('keeps valid stored values', () => {
@@ -40,9 +40,11 @@ describe('parseSettings', () => {
       skimByDefault: true,
       keepAwake: false,
       backgroundPlayback: false,
-      openListingsIn: 'safari',
     };
-    expect(parseSettings(JSON.stringify(stored))).toEqual(stored);
+    expect(parseSettings(JSON.stringify({ ...stored, buyBrowser: 'builtin' }))).toEqual({ ...stored, openListingsIn: 'builtin' });
+  });
+  it('ignores the old Buy browser key, whose builtin was only ever the old default', () => {
+    expect(parseSettings(JSON.stringify({ openListingsIn: 'builtin' })).openListingsIn).toBe('safari');
   });
   it('falls back per field on bad values and clamps numbers', () => {
     const s = parseSettings(JSON.stringify({ skimStartPercent: 500, skimSeconds: 'x', showPassed: 1 }));
