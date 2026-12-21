@@ -1,4 +1,6 @@
 import * as WebBrowser from 'expo-web-browser';
+
+import { colors } from '../theme/tokens';
 import type { useRouter } from 'expo-router';
 
 import { perf } from '../perf/perf';
@@ -21,7 +23,13 @@ export function openListing(router: Router, listingId: number, where: 'builtin' 
   if (where === 'safari') {
     const url = listingUrl(String(listingId));
     if (url) {
-      void WebBrowser.openBrowserAsync(url);
+      WebBrowser.openBrowserAsync(url, {
+        controlsColor: colors.accent,
+        toolbarColor: colors.bg,
+        dismissButtonStyle: 'done',
+      }).catch(() => {
+        // Another Safari view is already open (a double tap): keep that one.
+      });
       perf.measure('Buy handoff', BUY_MARK);
       return;
     }

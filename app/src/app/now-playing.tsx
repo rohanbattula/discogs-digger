@@ -2,10 +2,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { Image } from 'expo-image';
 import { useIsFocused, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, PanResponder, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, PanResponder, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useFx } from '../fx';
+import { styleChips } from '../listings/format';
 import { ArtworkBackdrop } from '../player/ArtworkBackdrop';
 import { usePlayerActions, usePlayerState, useTriage } from '../player/contexts';
 import { releaseLine, sellerLine } from '../player/format';
@@ -19,6 +20,16 @@ interface NavEvents {
     cb: (e: { data: { closing: boolean } }) => void,
   ): () => void;
 }
+
+/** Four lines of text plus the style chip row, reserved so the layout doesn't jump between records. */
+const TEXT_HEIGHT = 92 + 28;
+const SIDE = spacing.xxl - spacing.xs;
+const TOP_PAD = spacing.sm;
+const BOTTOM_PAD = spacing.md;
+/** Header, text block with its style row, scrub bar, transport and the two action rows. */
+const FIXED_HEIGHT = 44 + TEXT_HEIGHT + 60 + 82 + (44 * 2 + spacing.sm);
+const GAPS = 5;
+const MIN_GAP = spacing.sm;
 
 type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -63,7 +74,7 @@ export default function NowPlaying() {
   const router = useRouter();
   const navigation = useNavigation();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const state = usePlayerState();
   const a = usePlayerActions();
   const triage = useTriage();
@@ -73,7 +84,15 @@ export default function NowPlaying() {
   const liked = useIsLiked(current?.listingId ?? null);
   const listing = useListing(current?.listingId ?? null);
 
-  const art = Math.min(width - spacing.xxl * 2 + spacing.lg, 342);
+  // Full content width, but never so tall that the other sections, at their
+  // minimum gaps, no longer fit: a short phone gets a smaller square, not clipped controls.
+  const art = Math.max(
+    120,
+    Math.min(
+      width - SIDE * 2,
+      height - insets.top - insets.bottom - TOP_PAD - BOTTOM_PAD - FIXED_HEIGHT - MIN_GAP * GAPS,
+    ),
+  );
   const artRef = useRef<React.ComponentRef<typeof View>>(null);
   const setFrame = a.setVideoFrame;
 
@@ -142,9 +161,10 @@ export default function NowPlaying() {
 
   const spinning = loading && playing;
   const source = state.source ?? current.seller;
+  const styleNames = listing ? styleChips(listing, Infinity) : [];
 
   return (
-    <View style={[styles.root, { paddingTop: insets.top + spacing.sm, paddingBottom: insets.bottom + spacing.md }]}>
+    <View style={[styles.root, { paddingTop: insets.top + TOP_PAD, paddingBottom: insets.bottom + BOTTOM_PAD }]}>
       <ArtworkBackdrop thumb={current.thumb} />
       <View style={styles.grab} />
       <View style={styles.header} {...pan.panHandlers}>
@@ -165,6 +185,7 @@ export default function NowPlaying() {
         <View style={styles.icon} />
       </View>
 
+      <View style={[styles.gap, { flex: 0.5 }]} />
       <View style={{ alignItems: 'center' }}>
         <View ref={artRef} onLayout={measure} style={{ width: art, height: art }}>
           {videoMode ? (
@@ -189,6 +210,7 @@ export default function NowPlaying() {
         </View>
       </View>
 
+      <View style={styles.gap} />
       <View style={styles.text}>
         <>
           <Text numberOfLines={1} maxFontSizeMultiplier={1.2} style={styles.trackLine}>
@@ -204,10 +226,29 @@ export default function NowPlaying() {
             {sellerLine(current, fx.currency, fx.rates)}
           </Text>
         </>
+        {styleNames.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            style={styles.chipScroll}
+            contentContainerStyle={styles.chips}
+            testID="now-playing-styles"
+          >
+            {styleNames.map((s) => (
+              <View key={s} style={styles.chip}>
+                <Text numberOfLines={1} style={styles.chipText}>
+                  {s}
+                </Text>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
       </View>
 
+      <View style={[styles.gap, { flex: 0.5 }]} />
       <ScrubBar trackLabel={`${current.trackIndex + 1} of ${current.trackCount}`} enabled={focused} />
 
+      <View style={[styles.gap, { flex: 0.5 }]} />
       <View style={styles.transport}>
         <Control icon="play-skip-back" label="Previous" onPress={a.previous} testID="now-playing-previous" />
         <View style={styles.column}>
@@ -240,6 +281,7 @@ export default function NowPlaying() {
         />
       </View>
 
+      <View style={styles.gap} />
       <View style={styles.row}>
         <Pill label="Pass" icon="close" testID="now-playing-pass" onPress={() => triage.pass(current.releaseId)} />
         <Pill
@@ -251,7 +293,7 @@ export default function NowPlaying() {
         />
         <Pill label="Buy" icon="cart-outline" testID="now-playing-buy" onPress={() => triage.buy(current.listingId)} />
       </View>
-      <View style={styles.row}>
+      <View style={[styles.row, styles.rowSecond]}>
         <Pill
           flex={1.5}
           round
@@ -309,7 +351,7 @@ function Control({
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: spacing.xxl - spacing.xs },
+  root: { flex: 1, backgroundColor: colors.bg, paddingHorizontal: SIDE },
   grab: {
     position: 'absolute',
     top: 10,
@@ -325,11 +367,16 @@ const styles = StyleSheet.create({
   icon: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   artBox: { flex: 1, borderRadius: radii.gridArt, overflow: 'hidden' },
   artEmpty: { flex: 1, backgroundColor: colors.raised, alignItems: 'center', justifyContent: 'center' },
-  text: { minHeight: 92, marginTop: spacing.md, justifyContent: 'flex-start' },
+  text: { minHeight: TEXT_HEIGHT, justifyContent: 'flex-start' },
+  gap: { flex: 1, minHeight: MIN_GAP },
   trackLine: { fontSize: 20, lineHeight: 26, fontWeight: '600', color: colors.text },
   artistLine: { ...type.body, color: colors.text, opacity: 0.8 },
+  chipScroll: { flexGrow: 0, marginTop: spacing.sm },
+  chips: { gap: 6, alignItems: 'center' },
+  chip: { paddingHorizontal: 8, height: 20, borderRadius: radii.chip, backgroundColor: colors.raised, justifyContent: 'center' },
+  chipText: { ...type.tabLabel, color: colors.secondary },
   meta: { ...type.caption, color: colors.secondary, marginTop: 2 },
-  transport: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', marginTop: spacing.sm },
+  transport: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   column: { width: 70, alignItems: 'center' },
   // Every control's icon (or the play circle) is centred in the same 64pt square.
   playSlot: { width: 64, height: 64, alignItems: 'center', justifyContent: 'center' },
@@ -342,7 +389,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  row: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.md },
+  row: { flexDirection: 'row', gap: spacing.sm },
+  rowSecond: { marginTop: spacing.sm },
   pill: {
     minHeight: 44,
     minWidth: 0,

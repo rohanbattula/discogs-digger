@@ -11,7 +11,12 @@ export interface Settings {
   keepAwake: boolean;
   /** Keep playing when the app goes to the background or the screen locks. */
   backgroundPlayback: boolean;
-  /** Where Buy opens a listing: the in-app WebView sheet or the Safari view (DECISIONS: sign-in). */
+  /**
+   * Where Buy opens a listing: the Safari view (default: Google sign-in works
+   * there and is remembered) or the in-app WebView sheet, where Google blocks
+   * its sign-in page. Stored as buyBrowser so older saved 'builtin' values,
+   * which were only ever the old default, don't carry over.
+   */
   openListingsIn: 'builtin' | 'safari';
 }
 
@@ -23,7 +28,7 @@ export const defaultSettings: Settings = {
   skimByDefault: false,
   keepAwake: true,
   backgroundPlayback: true,
-  openListingsIn: 'builtin',
+  openListingsIn: 'safari',
 };
 
 export const CURRENCIES = ['USD', 'EUR', 'GBP'] as const;
@@ -50,11 +55,12 @@ export function parseSettings(raw: string | null | undefined): Settings {
     skimByDefault: typeof obj.skimByDefault === 'boolean' ? obj.skimByDefault : d.skimByDefault,
     keepAwake: typeof obj.keepAwake === 'boolean' ? obj.keepAwake : d.keepAwake,
     backgroundPlayback: typeof obj.backgroundPlayback === 'boolean' ? obj.backgroundPlayback : d.backgroundPlayback,
-    openListingsIn: obj.openListingsIn === 'safari' ? 'safari' : d.openListingsIn,
+    openListingsIn: obj.buyBrowser === 'builtin' || obj.buyBrowser === 'safari' ? obj.buyBrowser : d.openListingsIn,
   };
 }
 
-export const serializeSettings = (s: Settings): string => JSON.stringify(s);
+export const serializeSettings = ({ openListingsIn, ...rest }: Settings): string =>
+  JSON.stringify({ ...rest, buyBrowser: openListingsIn });
 
 export interface KeyValueStore {
   getItem(key: string): string | null;
